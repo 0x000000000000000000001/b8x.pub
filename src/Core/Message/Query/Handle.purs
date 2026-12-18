@@ -1,7 +1,5 @@
 module Core.Message.Query.Handle where
 
-import Proem hiding (append)
-
 import Core.Event.EventStore (EVENT_STORE)
 import Core.Exception.Index (EXCEPT_LOGIC)
 import Core.Message.Query.Query (class IsQuery)

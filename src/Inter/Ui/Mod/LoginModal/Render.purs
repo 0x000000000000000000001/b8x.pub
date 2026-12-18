@@ -1,7 +1,5 @@
 module Inter.Ui.Mod.LoginModal.Render where
 
-import Proem hiding (div)
-
 import Halogen (ComponentHTML)
 import Inter.Ui.Mod.LoginModal.Type (Action(..), Slots, State)
 import Inter.Ui.UiM (UiM)

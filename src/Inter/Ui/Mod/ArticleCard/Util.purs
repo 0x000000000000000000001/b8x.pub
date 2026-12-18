@@ -98,13 +98,13 @@ inputArticle art =
     }
 
 inputUiArticle
-  :: ∀ r r2 r3 aId aBookId
+  :: ∀ r r2 r3 r4 aId aBookId
    . Util.Type.String.ToString.ToString aId
   => { slug :: Return Slug.Slug
      , title :: Return SanitizedHtmlString
      , lead :: Return { lead :: Return (Maybe SanitizedHtmlString), isFallback :: Return Boolean }
      , author :: Return (Maybe { id :: Return aId, name :: Return SanitizedHtmlString | r2 })
-     , books :: Return (Fold (Array aBookId) (Array { authors :: Return (Array { name :: SanitizedHtmlString | r3 }) | r }))
+     , books :: Return (Fold (Array aBookId) (Array { authors :: Return (Array { name :: SanitizedHtmlString | r3 }) | r4 }))
      , illustrations :: Return (Array { image :: Return Illustration.Image, caption :: Return (Maybe SanitizedHtmlString), isFallback :: Return Boolean })
      , writtenAt :: Return Instant
      | r

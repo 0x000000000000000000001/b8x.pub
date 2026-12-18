@@ -1,7 +1,5 @@
 module Core.Feat.Reference.Message.Command.CorrectBook.Filter where
 
-import Proem hiding ((&&), (||))
-
 import Core.Event.BookCoverCorrected.BookCoverCorrected (BookCoverCorrected)
 import Core.Event.BookEditorCorrected.BookEditorCorrected (BookEditorCorrected)
 import Core.Event.Filter (Filter(..), by)

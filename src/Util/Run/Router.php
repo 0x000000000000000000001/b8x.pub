@@ -1,17 +1,22 @@
 <?php
+declare(strict_types=1);
 
-$exports['empty'] = [];
+namespace Util\Run;
 
-$exports['_on'] = function($tag, $handler, $dict) {
-    $newDict = $dict;
-    $newDict[$tag] = $handler;
-    return $newDict;
-};
+#[\PhpursExport('empty')]
+const EMPTY_ROUTER = [];
 
-$exports['_build'] = function($dict, $fallback, $tag, $value, $original) {
+function _on(string $tag, callable $handler, array $dict): array
+{
+    $dict[$tag] = $handler;
+    return $dict;
+}
+
+function _build(array $dict, callable $fallback, string $tag, mixed $value, mixed $original): mixed
+{
     $handler = $dict[$tag] ?? null;
     if ($handler !== null) {
         return $handler($value);
     }
     return $fallback($original);
-};
+}

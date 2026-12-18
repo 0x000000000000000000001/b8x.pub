@@ -1,9 +1,11 @@
 <?php
+declare(strict_types=1);
 
-$beforeOutput = explode('/output/', __DIR__)[0];
+namespace Util\File;
 
-$rootDir = preg_replace('#/run/bak/(js|php)$#', '', $beforeOutput);
-
-$exports['_rootDirAbsolutePath'] = $rootDir . '/';
-
-return $exports;
+function _rootDirAbsolutePath(): string
+{
+    $beforeOutput = \explode('/output/', __DIR__)[0];
+    $rootDir = \preg_replace('#/run/bak/(js|php)$#', '', $beforeOutput);
+    return $rootDir . '/';
+}

@@ -1,25 +1,21 @@
-// Match the Node FFI's he 1.2.0 defaults, using purust's lossless UTF-16 ABI.
-pub fn Util_Html_Encode_Encode__encodeHtmlEntities(input: String) -> String {
-    use std::fmt::Write;
-    let units = purust_core::purust_string_to_utf16(&input);
-    let mut units = units.into_iter().peekable();
-    let mut output = String::with_capacity(input.len());
-    while let Some(unit) = units.next() {
+// Match the Node FFI's he 1.2.0 defaults over lossless UTF-16 code units.
+pub fn _encodeHtmlEntities(input: &[u16]) -> Vec<u16> {
+    let mut output = Vec::with_capacity(input.len());
+    let mut index = 0;
+    while index < input.len() {
+        let unit = input[index];
+        index += 1;
         let mut point = u32::from(unit);
         if (0xd800..=0xdbff).contains(&unit) {
-            if let Some(low) = units
-                .peek()
-                .copied()
-                .filter(|low| (0xdc00..=0xdfff).contains(low))
-            {
-                units.next();
+            if let Some(low) = input.get(index).copied().filter(|low| (0xdc00..=0xdfff).contains(low)) {
+                index += 1;
                 point = 0x10000 + ((point - 0xd800) << 10) + u32::from(low) - 0xdc00;
             }
         }
         if html_should_encode(point) {
-            write!(output, "&#x{point:X};").unwrap();
+            output.extend(format!("&#x{point:X};").encode_utf16());
         } else {
-            output.push(purust_core::purust_char_from_code_unit(unit));
+            output.push(unit);
         }
     }
     output
@@ -34,58 +30,64 @@ fn html_should_encode(point: u32) -> bool {
         0x8d | 0x8f | 0x90 | 0x9d | 0xa0..=0x10ffff)
 }
 
-pub fn Util_Html_Encode_Encode__decodeHtmlEntities(input: String) -> String {
-    let mut output = String::with_capacity(input.len());
-    let mut remaining = input.as_str();
-    while let Some(offset) = remaining.find('&') {
-        output.push_str(&remaining[..offset]);
+pub fn _decodeHtmlEntities(input: &[u16]) -> Vec<u16> {
+    let mut output = Vec::with_capacity(input.len());
+    let mut remaining = input;
+    while let Some(offset) = remaining.iter().position(|&u| u == b'&' as u16) {
+        output.extend_from_slice(&remaining[..offset]);
         remaining = &remaining[offset + 1..];
         if let Some((value, consumed)) = html_reference(remaining) {
-            output.push_str(&value);
+            output.extend(value);
             remaining = &remaining[consumed..];
         } else {
-            output.push('&');
+            output.push(b'&' as u16);
         }
     }
-    output.push_str(remaining);
+    output.extend_from_slice(remaining);
     output
 }
 
-fn html_reference(input: &str) -> Option<(String, usize)> {
-    if input.starts_with('#') {
+fn html_reference(input: &[u16]) -> Option<(Vec<u16>, usize)> {
+    if input.first() == Some(&(b'#' as u16)) {
         let (point, consumed) = html_numeric_reference(input)?;
-        return Some((
-            purust_core::purust_string_from_utf8(&point.to_string()),
-            consumed,
-        ));
+        let mut buf = [0_u16; 2];
+        return Some((point.encode_utf16(&mut buf).to_vec(), consumed));
     }
-    // At most 32 ASCII bytes can belong to a name. Long unknown strings do
+    // At most 32 ASCII code units can belong to a name. Long unknown strings do
     // not cause unbounded lookahead; UTF-16 payloads are copied unchanged.
+    let mut ascii = [0_u8; 32];
     let mut matched = None;
-    for (index, byte) in input.bytes().take(32).enumerate() {
+    for (index, &unit) in input.iter().take(32).enumerate() {
+        if unit > 0x7f {
+            break;
+        }
+        let byte = unit as u8;
         if !byte.is_ascii_alphanumeric() && byte != b';' {
             break;
         }
-        let name = &input[..index + 1];
-        if let Ok(index) = HTML_ENTITIES.binary_search_by_key(&name, |&(name, _)| name) {
-            matched = Some((HTML_ENTITIES[index].1, name.len()));
+        ascii[index] = byte;
+        let name = std::str::from_utf8(&ascii[..=index]).ok()?;
+        if let Ok(found) = HTML_ENTITIES.binary_search_by_key(&name, |&(name, _)| name) {
+            matched = Some((HTML_ENTITIES[found].1, index + 1));
         }
         if byte == b';' {
             break;
         }
     }
-    matched.map(|(text, consumed)| (purust_core::purust_string_from_utf8(text), consumed))
+    matched.map(|(text, consumed)| (text.encode_utf16().collect(), consumed))
 }
 
-fn html_numeric_reference(input: &str) -> Option<(char, usize)> {
-    let bytes = input.as_bytes();
-    let hex = matches!(bytes.get(1), Some(b'x' | b'X'));
+fn html_numeric_reference(input: &[u16]) -> Option<(char, usize)> {
+    let hex = matches!(input.get(1), Some(&u) if u == b'x' as u16 || u == b'X' as u16);
     let radix = if hex { 16 } else { 10 };
     let start = if hex { 2 } else { 1 };
     let mut end = start;
     let mut point = 0_u32;
-    while let Some(&byte) = bytes.get(end) {
-        let Some(digit) = (byte as char).to_digit(radix) else {
+    while let Some(&unit) = input.get(end) {
+        if unit > 0x7f {
+            break;
+        }
+        let Some(digit) = ((unit as u8) as char).to_digit(radix) else {
             break;
         };
         // Consume every digit, even after overflow; the whole reference
@@ -96,7 +98,7 @@ fn html_numeric_reference(input: &str) -> Option<(char, usize)> {
     if end == start {
         return None;
     }
-    if bytes.get(end) == Some(&b';') {
+    if input.get(end) == Some(&(b';' as u16)) {
         end += 1;
     }
     let point = match point {

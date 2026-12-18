@@ -1,6 +1,10 @@
 <?php
+declare(strict_types=1);
 
-$exports['onSignalImpl'] = function ($signal, $callback) {
+namespace Util;
+
+function onSignalImpl(string $signal, callable $callback): void
+{
     $signalNumber = match ($signal) {
         'SIGINT' => SIGINT,
         'SIGTERM' => SIGTERM,
@@ -10,14 +14,12 @@ $exports['onSignalImpl'] = function ($signal, $callback) {
 
     if (
         $signalNumber !== null &&
-        function_exists('pcntl_async_signals') &&
-        function_exists('pcntl_signal')
+        \function_exists('pcntl_async_signals') &&
+        \function_exists('pcntl_signal')
     ) {
-        pcntl_async_signals(true);
-        pcntl_signal($signalNumber, static function () use ($callback): void {
+        \pcntl_async_signals(true);
+        \pcntl_signal($signalNumber, static function () use ($callback): void {
             $callback();
         });
     }
-};
-
-return $exports;
+}

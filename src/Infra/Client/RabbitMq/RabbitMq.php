@@ -1,96 +1,68 @@
 <?php
+declare(strict_types=1);
 
-// SDK operations start when Aff registers its callbacks. Cancellation does not
-// abort these operations, matching the previous Promise adapter.
-$runAsync = static function (callable $operation): \Closure {
-    return static function (callable $onError, callable $onSuccess) use ($operation): \Closure {
-        \Amp\async(static function () use ($operation, $onError, $onSuccess): void {
-            try {
-                $result = $operation();
-            } catch (\Throwable $error) {
-                $onError($error);
-                return;
-            }
-            $onSuccess($result);
-        });
-        return static function ($cancelError, $onCancelError, $onCancelSuccess): void {
-            $onCancelSuccess(null);
-        };
-    };
-};
+namespace Infra\Client\RabbitMq;
 
-$exports['_createConnectionImpl'] = static function ($host, $port, $user, $password) use (
-    $runAsync,
-) {
-    return $runAsync(static function () use ($host, $port, $user, $password) {
-        return new \PhpAmqpLib\Connection\AMQPStreamConnection($host, $port, $user, $password);
-    });
-};
+use Amp\Cancellation;
+use Thesis\Amqp\Client;
+use Thesis\Amqp\Config;
+use Thesis\Amqp\DeliveryMessage;
+use Thesis\Amqp\DeliveryMode;
+use Thesis\Amqp\Message;
 
-$exports['_createChannelImpl'] = static function ($connection) use ($runAsync) {
-    return $runAsync(static function () use ($connection) {
-        return $connection->channel();
-    });
-};
+function _createConnectionImpl(
+    Cancellation $cancel,
+    string $host,
+    int $port,
+    string $user,
+    string $password,
+): Client {
+    $client = new Client(
+        new Config(
+            urls: ["{$host}:{$port}"],
+            user: $user,
+            password: $password,
+        ),
+    );
+    $client->connect($cancel);
+    return $client;
+}
 
-$exports['_assertQueueImpl'] = static function ($channel, $queue) use ($runAsync) {
-    return $runAsync(static function () use ($channel, $queue) {
-        $channel->queue_declare($queue, false, true, false, false);
-        return null;
-    });
-};
+function _createChannelImpl(Cancellation $cancel, object $connection): object
+{
+    return $connection->channel($cancel);
+}
 
-$exports['_sendToQueueImpl'] = static function ($channel, $queue, $content) use ($runAsync) {
-    return $runAsync(static function () use ($channel, $queue, $content) {
-        $message = new \PhpAmqpLib\Message\AMQPMessage($content, [
-            'delivery_mode' => \PhpAmqpLib\Message\AMQPMessage::DELIVERY_MODE_PERSISTENT,
-        ]);
-        $channel->basic_publish($message, '', $queue);
-        return null;
-    });
-};
+function _assertQueueImpl(object $channel, string $queue): void
+{
+    $channel->queueDeclare(queue: $queue, durable: true);
+}
 
-$exports['_consumeImpl'] = static function ($channel, $queue, $onMessage) use ($runAsync) {
-    return $runAsync(static function () use ($channel, $queue, $onMessage) {
-        $channel->basic_consume($queue, '', false, false, false, false, static function (
-            $message,
-        ) use ($onMessage) {
-            $onMessage($message->body);
-            $message->ack();
-        });
+function _sendToQueueImpl(object $channel, string $queue, string $content): void
+{
+    $channel->publish(
+        message: new Message(body: $content, deliveryMode: DeliveryMode::Persistent),
+        routingKey: $queue,
+    );
+}
 
-        if (class_exists('\\Revolt\\EventLoop')) {
-            $socket = $channel->getConnection()->getIO()->getSocket();
-            \Revolt\EventLoop::onReadable($socket, static function ($watcherId, $socket) use (
-                $channel,
-            ) {
-                try {
-                    while (true) {
-                        $channel->wait(null, true);
-                    }
-                } catch (\PhpAmqpLib\Exception\AMQPTimeoutException $error) {
-                    // No more frames are available; yield to the event loop.
-                } catch (\Exception $error) {
-                    \Revolt\EventLoop::cancel($watcherId);
-                }
-            });
-        }
-        return null;
-    });
-};
+function _consumeImpl(object $channel, string $queue, callable $onMessage): void
+{
+    $channel->consume(
+        callback: static function (DeliveryMessage $delivery) use ($onMessage): void {
+            $onMessage($delivery->message->body);
+            $delivery->ack();
+        },
+        queue: $queue,
+    );
+}
 
-$exports['_closeConnectionImpl'] = static function ($connection) use ($runAsync) {
-    return $runAsync(static function () use ($connection) {
-        $connection->close();
-        return null;
-    });
-};
+function _closeConnectionImpl(Cancellation $cancel, object $connection): void
+{
+    $connection->disconnect(cancellation: $cancel);
+}
 
-$exports['_closeChannelImpl'] = static function ($channel) use ($runAsync) {
-    return $runAsync(static function () use ($channel) {
-        $channel->close();
-        return null;
-    });
-};
-
-return $exports;
+function _closeChannelImpl(Cancellation $cancel, object $channel): void
+{
+    $channel->close(cancellation: $cancel);
+}

@@ -35,6 +35,15 @@ export const _isBlacklistedError = (url) => (msg) => () => {
     // JS object. The trailing Id/MethodName/ParamCount values vary, so match
     // the stable prefix only.
     || msg.includes('Object Not Found Matching Id')
+    // Browser extensions and built-in browser features inject code into every
+    // page (`global code`) that touches their own globals. When those globals
+    // are absent, the injected script throws during page initialization:
+    // - `window.ethereum` is injected by wallet extensions (Brave, MetaMask…),
+    //   which try to reset `selectedAddress`;
+    // - `window.__firefox__.reader` is used by Firefox's reader-mode shim.
+    // This is third-party code we cannot fix, so it is not actionable.
+    || msg.includes('window.ethereum.selectedAddress')
+    || msg.includes('window.__firefox__.reader')
   ) {
     return true;
   }

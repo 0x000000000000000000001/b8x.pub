@@ -1,13 +1,18 @@
 <?php
+declare(strict_types=1);
 
-$exports['setIntervalImpl'] = function ($ms, $callback) {
-    return \Revolt\EventLoop::repeat($ms / 1000, static function () use ($callback): void {
+namespace Util;
+
+use Revolt\EventLoop;
+
+function setIntervalImpl(int $ms, callable $callback): string
+{
+    return EventLoop::repeat($ms / 1000, static function () use ($callback): void {
         $callback();
     });
-};
+}
 
-$exports['clearIntervalImpl'] = function ($id) {
-    \Revolt\EventLoop::cancel($id);
-};
-
-return $exports;
+function clearIntervalImpl(string $id): void
+{
+    EventLoop::cancel($id);
+}

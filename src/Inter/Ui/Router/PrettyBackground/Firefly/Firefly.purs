@@ -2,8 +2,6 @@ module Inter.Ui.Router.PrettyBackground.Firefly.Firefly
   (firefly
   ) where
 
-import Proem hiding (div)
-
 import Halogen (ComponentHTML)
 import Inter.Ui.Router.PrettyBackground.Firefly.Component as FireflyComponent
 import Inter.Ui.Router.Type (Action, Slots, State)

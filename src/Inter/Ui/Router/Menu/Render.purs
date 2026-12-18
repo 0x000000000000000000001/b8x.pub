@@ -1,7 +1,5 @@
 module Inter.Ui.Router.Menu.Render (render) where
 
-import Proem hiding (top, div)
-
 import Halogen (ComponentHTML)
 import Inter.Ui.Router.Menu.Core.Core (core)
 import Inter.Ui.Router.Menu.Style.Index (sheet)

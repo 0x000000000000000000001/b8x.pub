@@ -1,35 +1,38 @@
 <?php
+declare(strict_types=1);
 
-$exports['_truncateInnerTextThenHealOuterHtml'] = function($limit, $suffix, $htmlStr) {
-    if ($limit < 0) return $htmlStr;
-    if (trim($htmlStr) === '') return $htmlStr;
+namespace Core\Mod\Article\Content\Excerpt;
+
+function _truncateInnerTextThenHealOuterHtml(int $limit, string $suffix, string $htmlStr): string
+{
+    if ($limit < 0 || \trim($htmlStr) === '') {
+        return $htmlStr;
+    }
 
     $dom = new \DOMDocument();
-    
-    // Disable libxml errors to prevent HTML parsing warnings
-    $internalErrors = libxml_use_internal_errors(true);
-    
-    // LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD prevents DOMDocument from adding <html><body>...
-    $dom->loadHTML('<?xml encoding="utf-8" ?>' . $htmlStr, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NOERROR | LIBXML_NOWARNING);
-    libxml_use_internal_errors($internalErrors);
+    $internalErrors = \libxml_use_internal_errors(true);
+    $dom->loadHTML(
+        '<?xml encoding="utf-8" ?>' . $htmlStr,
+        LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NOERROR | LIBXML_NOWARNING,
+    );
+    \libxml_use_internal_errors($internalErrors);
 
     $remaining = $limit;
     $truncated = false;
 
-    $walk = function($node) use (&$walk, &$remaining, &$truncated) {
+    $walk = static function (\DOMNode $node) use (&$walk, &$remaining, &$truncated): void {
         if ($truncated) {
-            $node->parentNode->removeChild($node);
+            $node->parentNode?->removeChild($node);
             return;
         }
 
         if ($node->nodeType === XML_TEXT_NODE) {
-            $text = $node->nodeValue;
-            $len = mb_strlen($text);
+            $text = (string) $node->nodeValue;
+            $len = \mb_strlen($text);
             if ($len > $remaining) {
-                // Find next space
-                $spaceIdx = mb_strpos($text, ' ', $remaining);
+                $spaceIdx = \mb_strpos($text, ' ', $remaining);
                 if ($spaceIdx !== false) {
-                    $node->nodeValue = mb_substr($text, 0, $spaceIdx);
+                    $node->nodeValue = \mb_substr($text, 0, $spaceIdx);
                 }
                 $remaining = 0;
                 $truncated = true;
@@ -37,7 +40,7 @@ $exports['_truncateInnerTextThenHealOuterHtml'] = function($limit, $suffix, $htm
                 $remaining -= $len;
             }
         } else {
-            // Must collect children in array first because removing elements affects the nodelist
+            // Collect children first because removing nodes mutates childNodes.
             $children = [];
             foreach ($node->childNodes as $child) {
                 $children[] = $child;
@@ -54,11 +57,9 @@ $exports['_truncateInnerTextThenHealOuterHtml'] = function($limit, $suffix, $htm
 
     $out = '';
     foreach ($dom->childNodes as $node) {
-        $out .= $dom->saveHTML($node);
+        $out .= (string) $dom->saveHTML($node);
     }
 
-    $out = str_replace('<?xml encoding="utf-8" ?>', '', $out);
+    $out = \str_replace('<?xml encoding="utf-8" ?>', '', $out);
     return $out . ($truncated ? $suffix : '');
-};
-
-return $exports;
+}

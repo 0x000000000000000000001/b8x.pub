@@ -1,7 +1,11 @@
 <?php
+declare(strict_types=1);
 
-$exports['_generateV7Uuid'] = function() {
-    return \Symfony\Component\Uid\Uuid::v7()->toRfc4122();
-};
+namespace Util\Type;
 
-return $exports;
+use Symfony\Component\Uid\Uuid;
+
+function _generateV7Uuid(): string
+{
+    return Uuid::v7()->toRfc4122();
+}

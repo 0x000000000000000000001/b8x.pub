@@ -1,6 +1,5 @@
 module Util.Style.Color where
 
-import Proem hiding (bottom, top)
 import CSS (CSS) as CSS
 import CSS (backgroundColor, color, rgba)
 import CSS.Color (Color, hsl)

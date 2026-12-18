@@ -2,8 +2,6 @@ module Inter.Ui.Mod.Separator.Separator
   (separator
   ) where
 
-import Proem hiding (div)
-
 import Halogen (ComponentHTML)
 import Inter.Ui.Mod.Separator.Style.Style (separator_)
 import Inter.Ui.Mod.Separator.Text.Text as Text

@@ -2,8 +2,6 @@ module Inter.Ui.Page.Article.Article
   ( article
   ) where
 
-import Proem hiding (div)
-
 import Core.Mod.Article.Slug.Slug (unsafeFromString)
 import Halogen (ComponentHTML)
 import Inter.Ui.Capability.Navigate.Navigate (Route(..))

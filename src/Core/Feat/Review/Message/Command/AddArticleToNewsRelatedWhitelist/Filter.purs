@@ -1,7 +1,5 @@
 module Core.Feat.Review.Message.Command.AddArticleToNewsRelatedWhitelist.Filter where
 
-import Proem hiding ((&&), (||))
-
 import Core.Event.Filter (Filter(..), by)
 import Core.Event.ArticleAddedToNewsRelatedWhitelist.ArticleAddedToNewsRelatedWhitelist (ArticleAddedToNewsRelatedWhitelist)
 import Core.Event.ArticleRemovedFromNewsRelatedWhitelist.ArticleRemovedFromNewsRelatedWhitelist (ArticleRemovedFromNewsRelatedWhitelist)

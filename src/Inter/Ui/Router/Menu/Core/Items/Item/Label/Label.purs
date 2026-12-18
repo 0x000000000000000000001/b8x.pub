@@ -1,7 +1,5 @@
 module Inter.Ui.Router.Menu.Core.Items.Item.Label.Label where
 
-import Proem hiding (top, div)
-
 import Halogen (ComponentHTML)
 import Halogen.HTML (text)
 import Inter.Ui.Router.Menu.Core.Items.Item.Label.Style (label_)

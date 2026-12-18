@@ -1,24 +1,15 @@
 <?php
+declare(strict_types=1);
 
-$runAsync = static function (callable $operation) {
-    return static function (callable $onError, callable $onSuccess) use ($operation) {
-        \Amp\async(static function () use ($operation, $onError, $onSuccess) {
-            try {
-                $result = $operation();
-            } catch (\Throwable $error) {
-                $onError($error);
-                return;
-            }
-            $onSuccess($result);
-        });
-        // The database operation continues when its Aff caller is cancelled.
-        return static function ($reason, $onCancelError, $onCancelSuccess) {
-            $onCancelSuccess(null);
-        };
-    };
-};
+namespace Infra\Client\Postgres;
 
-$formatParameter = static function ($value, callable $encodeJson) use (&$formatParameter) {
+use Amp\Postgres\PostgresConfig;
+use Amp\Postgres\PostgresConnectionPool;
+use Amp\Sql\SqlConnection;
+use Amp\Sql\SqlConnectionPool;
+
+function formatParameter(mixed $value, callable $encodeJson): ?string
+{
     if (\is_object($value)) {
         return $encodeJson($value);
     }
@@ -31,18 +22,19 @@ $formatParameter = static function ($value, callable $encodeJson) use (&$formatP
             if ($element === null) {
                 $elements[] = 'NULL';
             } elseif (\is_array($element)) {
-                $elements[] = $formatParameter($element, $encodeJson);
+                $elements[] = formatParameter($element, $encodeJson);
             } else {
-                $text = $formatParameter($element, $encodeJson);
+                $text = (string) formatParameter($element, $encodeJson);
                 $elements[] = '"' . \str_replace(['\\', '"'], ['\\\\', '\\"'], $text) . '"';
             }
         }
         return '{' . \implode(',', $elements) . '}';
     }
     return $value === null ? null : (string) $value;
-};
+}
 
-$prepareQuery = static function ($query, $parameters) {
+function prepareQuery(string $query, array $parameters): array
+{
     if ($parameters === []) {
         return [$query, $parameters];
     }
@@ -51,7 +43,7 @@ $prepareQuery = static function ($query, $parameters) {
     $positions = [];
     $query = \preg_replace_callback(
         "/(['\"])(?:\\\\(?:\\\\|\\1)|(?!\\1).)*+\\1(*SKIP)(*FAIL)|\\$([0-9]+)/msxS",
-        static function ($matches) use (&$orderedParameters, &$positions, $parameters) {
+        static function (array $matches) use (&$orderedParameters, &$positions, $parameters): string {
             if (!isset($matches[2])) {
                 return $matches[0];
             }
@@ -65,18 +57,21 @@ $prepareQuery = static function ($query, $parameters) {
         $query,
     );
     return [$query, $orderedParameters];
-};
+}
 
-$executeQuery = static function ($handle, $query, $parameters, $countOnly, $encodeJson) use (
-    $formatParameter,
-    $prepareQuery,
-) {
+function executeQuery(
+    object $handle,
+    string $query,
+    array $parameters,
+    bool $countOnly,
+    callable $encodeJson,
+): array|int {
     $parameters = \array_map(
-        static fn($value) => $formatParameter($value, $encodeJson),
+        static fn(mixed $value): ?string => formatParameter($value, $encodeJson),
         $parameters,
     );
-    [$query, $parameters] = $prepareQuery($query, $parameters);
-    $executor = \is_object($handle) && isset($handle->connection) ? $handle->connection : $handle;
+    [$query, $parameters] = prepareQuery($query, $parameters);
+    $executor = isset($handle->connection) ? $handle->connection : $handle;
 
     while (true) {
         try {
@@ -96,107 +91,89 @@ $executeQuery = static function ($handle, $query, $parameters, $countOnly, $enco
             throw $error;
         }
     }
-};
+}
 
-$exports['_createConnectionPoolHandle'] = static function (
-    $host,
-    $port,
-    $database,
-    $user,
-    $password,
-    $idleTimeoutMs,
-) {
-    return static function () use ($host, $port, $database, $user, $password, $idleTimeoutMs) {
-        $config = new \Amp\Postgres\PostgresConfig($host, $port, $user, $password, $database);
-        $maxConnections = 100;
-        $idleTimeoutSeconds = \max(1, (int) ($idleTimeoutMs / 1000));
-        return new \Amp\Postgres\PostgresConnectionPool(
-            $config,
-            $maxConnections,
-            $idleTimeoutSeconds,
-        );
+function _createConnectionPoolHandle(
+    string $host,
+    int $port,
+    string $database,
+    string $user,
+    string $password,
+    int $idleTimeoutMs,
+): PostgresConnectionPool {
+    $config = new PostgresConfig($host, $port, $user, $password, $database);
+    $maxConnections = 100;
+    $idleTimeoutSeconds = \max(1, \intdiv($idleTimeoutMs, 1000));
+    return new PostgresConnectionPool($config, $maxConnections, $idleTimeoutSeconds);
+}
+
+function _closeHandle(object $handle): void
+{
+    if (\method_exists($handle, 'close')) {
+        $handle->close();
+    }
+}
+
+function _query(callable $encodeJson, object $handle, string $query, array $parameters): array
+{
+    return executeQuery($handle, $query, $parameters, false, $encodeJson);
+}
+
+function _queryCount(callable $encodeJson, object $handle, string $query, array $parameters): int
+{
+    return executeQuery($handle, $query, $parameters, true, $encodeJson);
+}
+
+function _escapeIdentifier(string $identifier): string
+{
+    return '"' . \str_replace('"', '""', $identifier) . '"';
+}
+
+function _dedicate(object $pool): object
+{
+    if (!($pool instanceof SqlConnectionPool)) {
+        return $pool;
+    }
+    // Amp exposes borrowing only through its protected pool operations.
+    $borrow = \Closure::bind(static fn($pool) => $pool->pop(), null, \get_class($pool));
+    return new class ($pool, $borrow($pool)) {
+        private bool $released = false;
+
+        public function __construct(private $pool, public $connection) {}
+
+        public function release(): void
+        {
+            if ($this->released) {
+                return;
+            }
+            $this->released = true;
+            if (!($this->connection instanceof SqlConnection)) {
+                return;
+            }
+            // Return closed connections too: Amp reclaims them when borrowing again.
+            $returnConnection = \Closure::bind(
+                static fn($pool, $connection) => $pool->push($connection),
+                null,
+                \get_class($this->pool),
+            );
+            try {
+                $returnConnection($this->pool, $this->connection);
+            } catch (\Throwable $error) {
+                // A pool that has closed cannot accept the borrowed connection.
+                $this->connection->close();
+            }
+        }
+
+        public function __destruct()
+        {
+            $this->release();
+        }
     };
-};
+}
 
-$exports['_closeHandle'] = static function ($handle) use ($runAsync) {
-    return $runAsync(static function () use ($handle) {
-        if (\method_exists($handle, 'close')) {
-            $handle->close();
-        }
-        return null;
-    });
-};
-
-$exports['_query'] = static function ($encodeJson, $handle, $query, $parameters) use (
-    $runAsync,
-    $executeQuery,
-) {
-    return $runAsync(
-        static fn() => $executeQuery($handle, $query, $parameters, false, $encodeJson),
-    );
-};
-
-$exports['_queryCount'] = static function ($encodeJson, $handle, $query, $parameters) use (
-    $runAsync,
-    $executeQuery,
-) {
-    return $runAsync(static fn() => $executeQuery($handle, $query, $parameters, true, $encodeJson));
-};
-
-$exports['_escapeIdentifier'] = static fn($identifier) => '"' .
-    \str_replace('"', '""', $identifier) .
-    '"';
-
-$exports['_dedicate'] = static function ($pool) use ($runAsync) {
-    return $runAsync(static function () use ($pool) {
-        if (!($pool instanceof \Amp\Sql\SqlConnectionPool)) {
-            return $pool;
-        }
-        // Amp exposes borrowing only through its protected pool operations.
-        $borrow = \Closure::bind(static fn($pool) => $pool->pop(), null, \get_class($pool));
-        return new class ($pool, $borrow($pool)) {
-            private bool $released = false;
-
-            public function __construct(private $pool, public $connection) {}
-
-            public function release(): void
-            {
-                if ($this->released) {
-                    return;
-                }
-                $this->released = true;
-                if (!($this->connection instanceof \Amp\Sql\SqlConnection)) {
-                    return;
-                }
-                // Return closed connections too: Amp reclaims them when borrowing again.
-                $returnConnection = \Closure::bind(
-                    static fn($pool, $connection) => $pool->push($connection),
-                    null,
-                    \get_class($this->pool),
-                );
-                try {
-                    $returnConnection($this->pool, $this->connection);
-                } catch (\Throwable $error) {
-                    // A pool that has closed cannot accept the borrowed connection.
-                    $this->connection->close();
-                }
-            }
-
-            public function __destruct()
-            {
-                $this->release();
-            }
-        };
-    });
-};
-
-$exports['_release'] = static function ($handle) use ($runAsync) {
-    return $runAsync(static function () use ($handle) {
-        if (\is_object($handle) && \method_exists($handle, 'release')) {
-            $handle->release();
-        }
-        return null;
-    });
-};
-
-return $exports;
+function _release(object $handle): void
+{
+    if (\method_exists($handle, 'release')) {
+        $handle->release();
+    }
+}

@@ -2,8 +2,6 @@ module Inter.Ui.Page.Home.Home
   (home
   ) where
 
-import Proem hiding (div)
-
 import Halogen (ComponentHTML)
 import Data.Maybe (Maybe(..))
 import Inter.Ui.Capability.Navigate.Navigate (Route(..))

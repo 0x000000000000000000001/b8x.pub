@@ -1,5 +1,7 @@
 use futures_util::TryStreamExt;
-use purust_core::Value as PgValue;
+use serde_json::{Map as JsonMap, Value as JsonValue};
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Arc, Mutex,
@@ -11,72 +13,22 @@ use tokio_postgres::{
     Client as PgClient,
 };
 
-type PgResult = Result<PgValue, PgValue>;
+type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+type PgResult = Result<Option<JsonValue>, String>;
 const PG_POOL_LIMIT: usize = 100;
 
-fn pg_error(message: impl Into<String>) -> PgValue {
-    Purs_Effect_Exception::Effect_Exception_error(purust_core::purust_string_from_utf8(
-        &message.into(),
-    ))
-}
-fn pg_database_error(error: tokio_postgres::Error) -> PgValue {
-    pg_error(
-        error
-            .as_db_error()
-            .map(|error| error.message().to_owned())
-            .unwrap_or_else(|| error.to_string()),
-    )
-}
-fn pg_record(fields: impl IntoIterator<Item = (String, PgValue)>) -> PgValue {
-    let mut record = purust_core::RecordFields::new();
-    for (key, value) in fields {
-        record.insert(key, value);
-    }
-    PgValue::DynamicRecord(perceus_ptr::PerceusPtr::new(record))
-}
-fn pg_handle(handle: Arc<Handle>) -> PgValue {
-    PgValue::Class(Arc::new(handle))
-}
-fn pg_unbox_handle(value: &PgValue) -> Arc<Handle> {
-    value.unwrap_class::<Arc<Handle>>().clone()
-}
-fn pg_effect(action: impl Fn() -> PgValue + Send + Sync + 'static) -> PgValue {
-    PgValue::Func1(purust_core::Func1::Shared(Arc::new(move |_| action())))
-}
-fn pg_aff_future<F>(future: F) -> PgValue
-where
-    F: std::future::Future<Output = PgResult> + Send,
-    F: 'static,
-{
-    let future = Mutex::new(Some(future));
-    PgValue::Func2(purust_core::Func2::Shared(Arc::new(
-        move |on_error, on_success| {
-            Purs_Effect_Aff::purust_aff_spawn_native(
-                future.lock().unwrap().take().unwrap(),
-                move |result| {
-                    match result {
-                        Ok(value) => on_success.unwrap_func1()(value),
-                        Err(error) => on_error.unwrap_func1()(error),
-                    };
-                },
-            );
-            PgValue::Func3(purust_core::Func3::Shared(Arc::new(
-                move |_, _, on_success| on_success.unwrap_func1()(PgValue::Unit),
-            )))
-        },
-    )))
-}
-
-fn pg_async_action(action: impl Fn() -> PgValue + Send + Sync + 'static) -> PgValue {
-    PgValue::Func2(purust_core::Func2::Shared(Arc::new(
-        move |on_error, on_success| action().unwrap_func2()(on_error, on_success),
-    )))
+fn pg_database_error(error: tokio_postgres::Error) -> String {
+    error
+        .as_db_error()
+        .map(|error| error.message().to_owned())
+        .unwrap_or_else(|| error.to_string())
 }
 
 struct PgPoolState {
     closing: bool,
     idle: Vec<(Instant, PgClient)>,
 }
+
 pub struct PgPool {
     config: tokio_postgres::Config,
     idle_timeout: Duration,
@@ -85,11 +37,13 @@ pub struct PgPool {
     open: AtomicUsize,
     changed: Notify,
 }
+
 struct PgLease {
     pool: Arc<PgPool>,
     client: Option<PgClient>,
     _permit: OwnedSemaphorePermit,
 }
+
 impl Drop for PgLease {
     fn drop(&mut self) {
         let client = self.client.take().unwrap();
@@ -113,24 +67,26 @@ impl Drop for PgLease {
         }
     }
 }
+
 impl PgPool {
     fn expire_idle(&self) {
         self.state.lock().unwrap().idle.retain(|(at, client)| {
             !client.is_closed() && (self.idle_timeout.is_zero() || at.elapsed() < self.idle_timeout)
         });
     }
-    async fn checkout(self: &Arc<Self>) -> Result<PgLease, PgValue> {
+
+    async fn checkout(self: &Arc<Self>) -> Result<PgLease, String> {
         let permit = self
             .slots
             .clone()
             .acquire_owned()
             .await
-            .map_err(|_| pg_error("Cannot use a pool after calling end on the pool"))?;
+            .map_err(|_| "Cannot use a pool after calling end on the pool".to_owned())?;
         self.expire_idle();
         let idle = {
             let mut state = self.state.lock().unwrap();
             if state.closing {
-                return Err(pg_error("Cannot use a pool after calling end on the pool"));
+                return Err("Cannot use a pool after calling end on the pool".to_owned());
             }
             state.idle.pop().map(|(_, client)| client)
         };
@@ -160,21 +116,23 @@ impl PgPool {
             _permit: permit,
         };
         if self.state.lock().unwrap().closing {
-            return Err(pg_error("Cannot use a pool after calling end on the pool"));
+            return Err("Cannot use a pool after calling end on the pool".to_owned());
         }
         Ok(lease)
     }
-    fn begin_close(&self) -> Result<(), PgValue> {
+
+    fn begin_close(&self) -> Result<(), String> {
         let mut state = self.state.lock().unwrap();
         if state.closing {
-            return Err(pg_error("Called end on pool more than once"));
+            return Err("Called end on pool more than once".to_owned());
         }
         state.closing = true;
         self.slots.close();
         state.idle.clear();
         Ok(())
     }
-    async fn finish_close(&self) -> PgResult {
+
+    async fn finish_close(&self) -> Result<(), String> {
         loop {
             let changed = self.changed.notified();
             // All permits must be returned, including a connect still in flight.
@@ -185,52 +143,58 @@ impl PgPool {
             }
             tokio::select! { _ = changed => {}, _ = tokio::time::sleep(Duration::from_millis(1)) => {} }
         }
-        Ok(PgValue::Unit)
+        Ok(())
     }
 }
+
 enum PgCommand {
     Query(String, Vec<PgParam>, bool, oneshot::Sender<PgResult>),
-    Release(oneshot::Sender<PgResult>),
+    Release(oneshot::Sender<Result<(), String>>),
 }
+
 pub struct PgDedicated {
     sender: Mutex<Option<mpsc::UnboundedSender<PgCommand>>>,
 }
+
 pub enum Handle {
     Pool(Arc<PgPool>),
     Dedicated(PgDedicated),
 }
+
 impl PgDedicated {
     fn query(
         &self,
         sql: String,
         params: Vec<PgParam>,
         count: bool,
-    ) -> Result<oneshot::Receiver<PgResult>, PgValue> {
+    ) -> Result<oneshot::Receiver<PgResult>, String> {
         let (reply, result) = oneshot::channel();
         self.sender
             .lock()
             .unwrap()
             .as_ref()
-            .ok_or_else(|| pg_error("Client was released"))?
+            .ok_or_else(|| "Client was released".to_owned())?
             .send(PgCommand::Query(sql, params, count, reply))
-            .map_err(|_| pg_error("Client connection ended"))?;
+            .map_err(|_| "Client connection ended".to_owned())?;
         Ok(result)
     }
-    fn release(&self) -> Result<oneshot::Receiver<PgResult>, PgValue> {
+
+    fn release(&self) -> Result<oneshot::Receiver<Result<(), String>>, String> {
         let (reply, result) = oneshot::channel();
         self.sender
             .lock()
             .unwrap()
             .take()
             .ok_or_else(|| {
-                pg_error("Release called on client which has already been released to the pool")
+                "Release called on client which has already been released to the pool".to_owned()
             })?
             .send(PgCommand::Release(reply))
-            .map_err(|_| pg_error("Client connection ended"))?;
+            .map_err(|_| "Client connection ended".to_owned())?;
         Ok(result)
     }
 }
-async fn pg_dedicate(pool: Arc<PgPool>) -> PgResult {
+
+async fn pg_dedicate(pool: Arc<PgPool>) -> Result<Handle, String> {
     let lease = pool.checkout().await?;
     let (sender, mut receiver) = mpsc::unbounded_channel();
     tokio::spawn(async move {
@@ -243,27 +207,29 @@ async fn pg_dedicate(pool: Arc<PgPool>) -> PgResult {
                 }
                 PgCommand::Release(reply) => {
                     drop(lease);
-                    let _ = reply.send(Ok(PgValue::Unit));
+                    let _ = reply.send(Ok(()));
                     return;
                 }
             }
         }
         drop(lease);
     });
-    Ok(pg_handle(Arc::new(Handle::Dedicated(PgDedicated {
+    Ok(Handle::Dedicated(PgDedicated {
         sender: Mutex::new(Some(sender)),
-    }))))
+    }))
 }
-async fn pg_reply(result: Result<oneshot::Receiver<PgResult>, PgValue>) -> PgResult {
+
+async fn pg_reply<T>(result: Result<oneshot::Receiver<Result<T, String>>, String>) -> Result<T, String> {
     result?
         .await
-        .map_err(|_| pg_error("Client connection ended before completing its operation"))?
+        .map_err(|_| "Client connection ended before completing its operation".to_owned())?
 }
 
 // Parameters use PostgreSQL's text format, never SQL interpolation. This also
 // preserves node-pg's array/object conversion without guessing parameter OIDs.
 #[derive(Debug)]
 struct PgParam(Option<String>);
+
 impl ToSql for PgParam {
     fn to_sql(
         &self,
@@ -278,109 +244,85 @@ impl ToSql for PgParam {
             }
         }
     }
+
     fn accepts(_: &Type) -> bool {
         true
     }
+
     fn encode_format(&self, _: &Type) -> tokio_postgres::types::Format {
         tokio_postgres::types::Format::Text
     }
+
     tokio_postgres::types::to_sql_checked!();
 }
-fn pg_json_quote(value: &str) -> String {
-    let units = purust_core::purust_string_to_utf16(value);
-    let escaped: String = units.iter().map(|unit| format!("\\u{unit:04x}")).collect();
-    format!("\"{escaped}\"")
-}
-fn pg_json(value: &PgValue) -> Result<String, PgValue> {
-    Ok(match value.resolve() {
-        PgValue::Null | PgValue::Unit => "null".to_owned(),
-        PgValue::Bool(v) => v.to_string(),
-        PgValue::Int(v) => v.to_string(),
-        PgValue::Number(v) => {
-            if v.is_finite() {
-                ryu_js::Buffer::new().format_finite(*v).to_owned()
-            } else {
-                "null".to_owned()
-            }
+
+fn pg_format_number(n: &serde_json::Number) -> String {
+    if let Some(i) = n.as_i64() {
+        i.to_string()
+    } else if let Some(u) = n.as_u64() {
+        u.to_string()
+    } else if let Some(f) = n.as_f64() {
+        if f.is_finite() {
+            ryu_js::Buffer::new().format_finite(f).to_owned()
+        } else {
+            "null".to_owned()
         }
-        PgValue::String(v) => pg_json_quote(v),
-        PgValue::Char(v) => pg_json_quote(&v.to_string()),
-        PgValue::Array(values) => format!(
+    } else {
+        n.to_string()
+    }
+}
+
+fn pg_json(value: &JsonValue) -> String {
+    match value {
+        JsonValue::Null => "null".to_owned(),
+        JsonValue::Bool(v) => v.to_string(),
+        JsonValue::Number(v) => pg_format_number(v),
+        JsonValue::String(v) => serde_json::to_string(v).unwrap_or_else(|_| "\"\"".to_owned()),
+        JsonValue::Array(values) => format!(
             "[{}]",
-            values
-                .iter()
-                .map(pg_json)
-                .collect::<Result<Vec<_>, _>>()?
+            values.iter().map(pg_json).collect::<Vec<_>>().join(",")
+        ),
+        JsonValue::Object(map) => format!(
+            "{{{}}}",
+            map.iter()
+                .map(|(key, value)| format!(
+                    "{}:{}",
+                    serde_json::to_string(key).unwrap_or_else(|_| "\"\"".to_owned()),
+                    pg_json(value)
+                ))
+                .collect::<Vec<_>>()
                 .join(",")
         ),
-        PgValue::Class(native) => {
-            let object = native
-                .downcast_ref::<Arc<purust_core::SharedRecord>>()
-                .ok_or_else(|| pg_error("Unsupported opaque PostgreSQL JSON parameter"))?;
-            pg_json(&pg_record(object.entries()))?
-        }
-        _ => {
-            let fields = value
-                .__purust_record_fields()
-                .ok_or_else(|| pg_error("Unsupported opaque PostgreSQL JSON parameter"))?;
-            let mut entries = Vec::new();
-            for (key, value) in fields.entries() {
-                if !matches!(value.resolve(), PgValue::Unit) {
-                    entries.push(format!("{}:{}", pg_json_quote(&key), pg_json(&value)?));
-                }
-            }
-            format!("{{{}}}", entries.join(","))
-        }
-    })
+    }
 }
-fn pg_param(value: &PgValue) -> Result<Option<String>, PgValue> {
-    Ok(match value.resolve() {
-        PgValue::Null | PgValue::Unit => None,
-        PgValue::String(v) => Some(purust_core::purust_string_to_utf8_lossy(v)),
-        PgValue::Char(v) => Some(purust_core::purust_string_to_utf8_lossy(&v.to_string())),
-        PgValue::Int(v) => Some(v.to_string()),
-        PgValue::Bool(v) => Some(v.to_string()),
-        PgValue::Number(v) => Some(if v.is_nan() {
-            "NaN".to_owned()
-        } else if *v == f64::INFINITY {
-            "Infinity".to_owned()
-        } else if *v == f64::NEG_INFINITY {
-            "-Infinity".to_owned()
-        } else {
-            ryu_js::Buffer::new().format_finite(*v).to_owned()
-        }),
-        PgValue::Array(values) => {
-            let mut parts = Vec::new();
-            for value in values.iter() {
-                parts.push(match pg_param(value)? {
+
+fn pg_param_value(value: &JsonValue) -> Option<String> {
+    match value {
+        JsonValue::Null => None,
+        JsonValue::String(v) => Some(v.clone()),
+        JsonValue::Bool(v) => Some(v.to_string()),
+        JsonValue::Number(v) => Some(pg_format_number(v)),
+        JsonValue::Array(values) => {
+            let mut parts = Vec::with_capacity(values.len());
+            for value in values {
+                parts.push(match pg_param_value(value) {
                     None => "NULL".to_owned(),
-                    Some(v) if matches!(value.resolve(), PgValue::Array(_)) => v,
+                    Some(v) if matches!(value, JsonValue::Array(_)) => v,
                     Some(v) => format!("\"{}\"", v.replace('\\', "\\\\").replace('"', "\\\"")),
                 });
             }
             Some(format!("{{{}}}", parts.join(",")))
         }
-        _ => Some(pg_json(value)?),
-    })
-}
-fn pg_from_json(value: serde_json::Value) -> PgValue {
-    match value {
-        serde_json::Value::Null => PgValue::Null,
-        serde_json::Value::Bool(v) => PgValue::Bool(v),
-        serde_json::Value::Number(v) => PgValue::Number(v.as_f64().unwrap()),
-        serde_json::Value::String(v) => PgValue::String(purust_core::purust_string_from_utf8(&v)),
-        serde_json::Value::Array(v) => {
-            PgValue::Array(Arc::new(v.into_iter().map(pg_from_json).collect()))
-        }
-        serde_json::Value::Object(v) => pg_record(v.into_iter().map(|(key, value)| {
-            (
-                purust_core::purust_string_from_utf8(&key),
-                pg_from_json(value),
-            )
-        })),
+        JsonValue::Object(_) => Some(pg_json(value)),
     }
 }
+
+fn pg_param(value: &Option<JsonValue>) -> Option<String> {
+    value.as_ref().and_then(pg_param_value)
+}
+
 type PgDecodeError = Box<dyn std::error::Error + Send + Sync>;
+
 fn pg_numeric(bytes: &[u8]) -> Result<String, PgDecodeError> {
     if bytes.len() < 8 {
         return Err("Invalid numeric header".into());
@@ -441,19 +383,24 @@ fn pg_numeric(bytes: &[u8]) -> Result<String, PgDecodeError> {
     }
     Ok(result)
 }
-struct PgCell(PgValue);
+
+struct PgCell(JsonValue);
+
 impl<'a> FromSql<'a> for PgCell {
     fn accepts(_: &Type) -> bool {
         true
     }
+
     fn from_sql_null(_: &Type) -> Result<Self, PgDecodeError> {
-        Ok(Self(PgValue::Null))
+        Ok(Self(JsonValue::Null))
     }
+
     fn from_sql(ty: &Type, raw: &'a [u8]) -> Result<Self, PgDecodeError> {
         Ok(Self(pg_decode(ty, raw)?))
     }
 }
-fn pg_decode(ty: &Type, raw: &[u8]) -> Result<PgValue, PgDecodeError> {
+
+fn pg_decode(ty: &Type, raw: &[u8]) -> Result<JsonValue, PgDecodeError> {
     if let tokio_postgres::types::Kind::Domain(inner) = ty.kind() {
         return pg_decode(inner, raw);
     }
@@ -461,22 +408,24 @@ fn pg_decode(ty: &Type, raw: &[u8]) -> Result<PgValue, PgDecodeError> {
         return pg_array(inner, raw);
     }
     Ok(match ty.oid() {
-        16 => PgValue::Bool(raw == [1]),
-        21 => PgValue::Int(i16::from_be_bytes(raw.try_into()?) as i64),
-        23 => PgValue::Int(i32::from_be_bytes(raw.try_into()?) as i64),
-        26 => PgValue::Int(u32::from_be_bytes(raw.try_into()?) as i64),
-        20 => PgValue::String(i64::from_be_bytes(raw.try_into()?).to_string()),
-        700 => PgValue::Number(f32::from_be_bytes(raw.try_into()?) as f64),
-        701 => PgValue::Number(f64::from_be_bytes(raw.try_into()?)),
-        1700 => PgValue::String(pg_numeric(raw)?),
-        114 => pg_from_json(serde_json::from_slice(raw)?),
-        3802 if raw.first() == Some(&1) => pg_from_json(serde_json::from_slice(&raw[1..])?),
-        25 | 1043 | 1042 | 19 | 18 | 142 | 705 | 2278 | 4072 => PgValue::String(
-            purust_core::purust_string_from_utf8(std::str::from_utf8(raw)?),
-        ),
+        16 => JsonValue::Bool(raw == [1]),
+        21 => JsonValue::Number(i16::from_be_bytes(raw.try_into()?).into()),
+        23 => JsonValue::Number(i32::from_be_bytes(raw.try_into()?).into()),
+        26 => JsonValue::Number(u32::from_be_bytes(raw.try_into()?).into()),
+        20 => JsonValue::String(i64::from_be_bytes(raw.try_into()?).to_string()),
+        700 => serde_json::Number::from_f64(f32::from_be_bytes(raw.try_into()?) as f64)
+            .map_or(JsonValue::Null, JsonValue::Number),
+        701 => serde_json::Number::from_f64(f64::from_be_bytes(raw.try_into()?))
+            .map_or(JsonValue::Null, JsonValue::Number),
+        1700 => JsonValue::String(pg_numeric(raw)?),
+        114 => serde_json::from_slice(raw)?,
+        3802 if raw.first() == Some(&1) => serde_json::from_slice(&raw[1..])?,
+        25 | 1043 | 1042 | 19 | 18 | 142 | 705 | 2278 | 4072 => {
+            JsonValue::String(std::str::from_utf8(raw)?.to_owned())
+        }
         2950 if raw.len() == 16 => {
             let hex: String = raw.iter().map(|b| format!("{b:02x}")).collect();
-            PgValue::String(format!(
+            JsonValue::String(format!(
                 "{}-{}-{}-{}-{}",
                 &hex[..8],
                 &hex[8..12],
@@ -485,9 +434,9 @@ fn pg_decode(ty: &Type, raw: &[u8]) -> Result<PgValue, PgDecodeError> {
                 &hex[20..]
             ))
         }
-        _ if matches!(ty.kind(), tokio_postgres::types::Kind::Enum(_)) => PgValue::String(
-            purust_core::purust_string_from_utf8(std::str::from_utf8(raw)?),
-        ),
+        _ if matches!(ty.kind(), tokio_postgres::types::Kind::Enum(_)) => {
+            JsonValue::String(std::str::from_utf8(raw)?.to_owned())
+        }
         _ => {
             return Err(format!(
                 "Unsupported PostgreSQL result type {} (OID {})",
@@ -498,7 +447,8 @@ fn pg_decode(ty: &Type, raw: &[u8]) -> Result<PgValue, PgDecodeError> {
         }
     })
 }
-fn pg_array(inner: &Type, mut bytes: &[u8]) -> Result<PgValue, PgDecodeError> {
+
+fn pg_array(inner: &Type, mut bytes: &[u8]) -> Result<JsonValue, PgDecodeError> {
     fn integer(bytes: &mut &[u8]) -> Result<i32, PgDecodeError> {
         if bytes.len() < 4 {
             return Err("Invalid array data".into());
@@ -507,15 +457,16 @@ fn pg_array(inner: &Type, mut bytes: &[u8]) -> Result<PgValue, PgDecodeError> {
         *bytes = &bytes[4..];
         Ok(value)
     }
-    fn level(inner: &Type, dims: &[usize], bytes: &mut &[u8]) -> Result<PgValue, PgDecodeError> {
-        let mut values = Vec::new();
+
+    fn level(inner: &Type, dims: &[usize], bytes: &mut &[u8]) -> Result<JsonValue, PgDecodeError> {
+        let mut values = Vec::with_capacity(dims[0]);
         for _ in 0..dims[0] {
             values.push(if dims.len() > 1 {
                 level(inner, &dims[1..], bytes)?
             } else {
                 let size = integer(bytes)?;
                 if size == -1 {
-                    PgValue::Null
+                    JsonValue::Null
                 } else {
                     if size < 0 || size as usize > bytes.len() {
                         return Err("Invalid array element".into());
@@ -526,8 +477,9 @@ fn pg_array(inner: &Type, mut bytes: &[u8]) -> Result<PgValue, PgDecodeError> {
                 }
             });
         }
-        Ok(PgValue::Array(Arc::new(values)))
+        Ok(JsonValue::Array(values))
     }
+
     let count = integer(&mut bytes)?;
     if !(0..=6).contains(&count) {
         return Err("Invalid array dimensions".into());
@@ -544,7 +496,7 @@ fn pg_array(inner: &Type, mut bytes: &[u8]) -> Result<PgValue, PgDecodeError> {
         let _lower_bound = integer(&mut bytes)?;
     }
     let value = if dims.is_empty() {
-        PgValue::Array(Arc::new(Vec::new()))
+        JsonValue::Array(Vec::new())
     } else {
         level(inner, &dims, &mut bytes)?
     };
@@ -635,12 +587,13 @@ fn pg_multiple_statements(sql: &str) -> bool {
     }
     false
 }
+
 async fn pg_query(client: &PgClient, sql: &str, params: &[PgParam], count: bool) -> PgResult {
     if params.is_empty() && pg_multiple_statements(sql) {
         client.batch_execute(sql).await.map_err(pg_database_error)?;
         // node-pg returns an array of Results; the original FFI reads .rows/.rowCount
         // from that array, so both are undefined. These batches are used for DDL.
-        return Ok(PgValue::Unit);
+        return Ok(None);
     }
     let stream = client
         .query_raw(sql, params.iter())
@@ -650,125 +603,131 @@ async fn pg_query(client: &PgClient, sql: &str, params: &[PgParam], count: bool)
     let mut rows = Vec::new();
     while let Some(row) = stream.try_next().await.map_err(pg_database_error)? {
         if !count {
-            let fields = row
-                .columns()
-                .iter()
-                .enumerate()
-                .map(|(index, column)| {
-                    row.try_get::<_, PgCell>(index)
-                        .map(|cell| (purust_core::purust_string_from_utf8(column.name()), cell.0))
-                })
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(pg_database_error)?;
-            rows.push(pg_record(fields));
+            let mut map = JsonMap::with_capacity(row.columns().len());
+            for (index, column) in row.columns().iter().enumerate() {
+                let cell = row
+                    .try_get::<_, PgCell>(index)
+                    .map_err(pg_database_error)?;
+                map.insert(column.name().to_owned(), cell.0);
+            }
+            rows.push(JsonValue::Object(map));
         }
     }
     if count {
-        Ok(stream
-            .rows_affected()
-            .map(|n| PgValue::Int(n as i64))
-            .unwrap_or(PgValue::Null))
+        Ok(Some(
+            stream
+                .rows_affected()
+                .map(|n| JsonValue::Number(n.into()))
+                .unwrap_or(JsonValue::Null),
+        ))
     } else {
-        Ok(PgValue::Array(Arc::new(rows)))
+        Ok(Some(JsonValue::Array(rows)))
     }
 }
 
-pub fn Infra_Client_Postgres_Postgres__createConnectionPoolHandle(
-    host: String,
+pub fn _createConnectionPoolHandle(
+    host: &str,
     port: i64,
-    database: String,
-    user: String,
-    password: String,
+    database: &str,
+    user: &str,
+    password: &str,
     idle: i64,
-) -> crate::UnknownType {
-    pg_effect(move || {
-        let mut config = tokio_postgres::Config::new();
-        config.host(purust_core::purust_string_to_utf8_lossy(&host));
-        config.port(u16::try_from(port).expect("PostgreSQL port must fit u16"));
-        config.dbname(purust_core::purust_string_to_utf8_lossy(&database));
-        config.user(purust_core::purust_string_to_utf8_lossy(&user));
-        config.password(purust_core::purust_string_to_utf8_lossy(&password));
-        pg_handle(Arc::new(Handle::Pool(Arc::new(PgPool {
-            config,
-            idle_timeout: Duration::from_millis(idle.max(0) as u64),
-            slots: Arc::new(Semaphore::new(PG_POOL_LIMIT)),
-            state: Mutex::new(PgPoolState {
-                closing: false,
-                idle: Vec::new(),
-            }),
-            open: AtomicUsize::new(0),
-            changed: Notify::new(),
-        }))))
-    })
+) -> Handle {
+    let mut config = tokio_postgres::Config::new();
+    config.host(host);
+    config.port(u16::try_from(port).expect("PostgreSQL port must fit u16"));
+    config.dbname(database);
+    config.user(user);
+    config.password(password);
+    Handle::Pool(Arc::new(PgPool {
+        config,
+        idle_timeout: Duration::from_millis(idle.max(0) as u64),
+        slots: Arc::new(Semaphore::new(PG_POOL_LIMIT)),
+        state: Mutex::new(PgPoolState {
+            closing: false,
+            idle: Vec::new(),
+        }),
+        open: AtomicUsize::new(0),
+        changed: Notify::new(),
+    }))
 }
-fn pg_query_effect(handle: Arc<Handle>, sql: String, params: PgValue, count: bool) -> PgValue {
-    pg_async_action(move || {
-        let converted = params
-            .unwrap_array()
-            .iter()
-            .map(|value| pg_param(value).map(PgParam))
-            .collect::<Result<Vec<_>, _>>();
-        let sql = purust_core::purust_string_to_utf8_lossy(&sql);
-        match converted {
-            Err(error) => pg_aff_future(async move { Err(error) }),
-            Ok(params) => match handle.as_ref() {
-                Handle::Pool(pool) => {
-                    let pool = pool.clone();
-                    pg_aff_future(async move {
-                        let lease = pool.checkout().await?;
-                        pg_query(lease.client.as_ref().unwrap(), &sql, &params, count).await
-                    })
-                }
-                Handle::Dedicated(client) => {
-                    // Enqueue synchronously, before spawning the waiting future.
-                    let result = client.query(sql, params, count);
-                    pg_aff_future(pg_reply(result))
-                }
-            },
-        }
-    })
-}
-pub fn Infra_Client_Postgres_Postgres__query(
-    _encode_json: purust_core::Func1<PgValue, String>,
-    handle: Arc<Handle>,
-    sql: String,
-    params: crate::UnknownType,
-) -> crate::UnknownType {
-    pg_query_effect(handle, sql, params, false)
-}
-pub fn Infra_Client_Postgres_Postgres__queryCount(
-    _encode_json: purust_core::Func1<PgValue, String>,
-    handle: Arc<Handle>,
-    sql: String,
-    params: crate::UnknownType,
-) -> crate::UnknownType {
-    pg_query_effect(handle, sql, params, true)
-}
-pub fn Infra_Client_Postgres_Postgres__escapeIdentifier(identifier: String) -> String {
-    format!("\"{}\"", identifier.replace('"', "\"\""))
-}
-pub fn Infra_Client_Postgres_Postgres__dedicate(handle: crate::UnknownType) -> crate::UnknownType {
-    pg_async_action(move || match pg_unbox_handle(&handle).as_ref() {
-        Handle::Pool(pool) => pg_aff_future(pg_dedicate(pool.clone())),
-        _ => pg_aff_future(async { Err(pg_error("Expected a connection pool")) }),
-    })
-}
-pub fn Infra_Client_Postgres_Postgres__release(handle: crate::UnknownType) -> crate::UnknownType {
-    pg_async_action(move || match pg_unbox_handle(&handle).as_ref() {
-        Handle::Dedicated(client) => pg_aff_future(pg_reply(client.release())),
-        _ => pg_aff_future(async { Err(pg_error("Expected a dedicated connection")) }),
-    })
-}
-pub fn Infra_Client_Postgres_Postgres__closeHandle(handle: Arc<Handle>) -> crate::UnknownType {
-    pg_async_action(move || match handle.as_ref() {
+
+fn pg_query_future(
+    handle: &Handle,
+    sql: &str,
+    params: &[Option<JsonValue>],
+    count: bool,
+) -> BoxFuture<PgResult> {
+    let params: Vec<PgParam> = params.iter().map(|value| PgParam(pg_param(value))).collect();
+    let sql = sql.to_owned();
+    match handle {
         Handle::Pool(pool) => {
             let pool = pool.clone();
-            let started = pool.begin_close();
-            pg_aff_future(async move {
-                started?;
-                pool.finish_close().await
+            Box::pin(async move {
+                let lease = pool.checkout().await?;
+                pg_query(lease.client.as_ref().unwrap(), &sql, &params, count).await
             })
         }
-        _ => pg_aff_future(async { Err(pg_error("Expected a connection pool")) }),
-    })
+        Handle::Dedicated(client) => {
+            // Enqueue synchronously, before spawning the waiting future.
+            let result = client.query(sql, params, count);
+            Box::pin(pg_reply(result))
+        }
+    }
+}
+
+pub fn _query(
+    _encode_json: impl Fn(JsonValue) -> String,
+    handle: &Handle,
+    sql: &str,
+    params: &[Option<JsonValue>],
+) -> BoxFuture<PgResult> {
+    pg_query_future(handle, sql, params, false)
+}
+
+pub fn _queryCount(
+    _encode_json: impl Fn(JsonValue) -> String,
+    handle: &Handle,
+    sql: &str,
+    params: &[Option<JsonValue>],
+) -> BoxFuture<PgResult> {
+    pg_query_future(handle, sql, params, true)
+}
+
+pub fn _escapeIdentifier(identifier: &[u16]) -> Vec<u16> {
+    let mut out = Vec::with_capacity(identifier.len() + 2);
+    out.push(b'"' as u16);
+    for &unit in identifier {
+        out.push(unit);
+        if unit == b'"' as u16 {
+            out.push(unit);
+        }
+    }
+    out.push(b'"' as u16);
+    out
+}
+
+pub async fn _dedicate(handle: &Handle) -> Result<Handle, String> {
+    match handle {
+        Handle::Pool(pool) => pg_dedicate(pool.clone()).await,
+        _ => Err("Expected a connection pool".to_owned()),
+    }
+}
+
+pub fn _release(handle: &Handle) -> BoxFuture<Result<(), String>> {
+    match handle {
+        Handle::Dedicated(client) => Box::pin(pg_reply(client.release())),
+        _ => Box::pin(async { Err("Expected a dedicated connection".to_owned()) }),
+    }
+}
+
+pub fn _closeHandle(handle: &Handle) -> impl Future<Output = Result<(), String>> + Send + 'static {
+    let started = match handle {
+        Handle::Pool(pool) => pool.begin_close().map(|()| pool.clone()),
+        _ => Err("Expected a connection pool".to_owned()),
+    };
+    async move {
+        let pool = started?;
+        pool.finish_close().await
+    }
 }

@@ -1,7 +1,5 @@
 module Inter.Ui.Router.Core.Core where
 
-import Proem hiding (div)
-
 import Halogen (ComponentHTML)
 import Data.Maybe (Maybe(..))
 import Inter.Ui.Capability.Navigate.Navigate (Route(..))

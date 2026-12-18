@@ -1,7 +1,5 @@
 module Core.Feat.Review.Message.Command.CorrectArticle.Filter where
 
-import Proem hiding ((&&), (||))
-
 import Core.Event.ArticleContentCorrected.ArticleContentCorrected (ArticleContentCorrected)
 import Core.Event.ArticleLeadCorrected.ArticleLeadCorrected (ArticleLeadCorrected)
 import Core.Event.ArticleTitleCorrected.ArticleTitleCorrected (ArticleTitleCorrected)

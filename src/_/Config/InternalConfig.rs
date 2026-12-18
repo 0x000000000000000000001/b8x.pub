@@ -1,161 +1,203 @@
-use purust_core::Value as ConfigValue;
+pub struct DbSubConfig {
+    pub host: String,
+    pub direct_host: String,
+    pub port: i64,
+    pub database: String,
+    pub user: String,
+    pub password: String,
+    pub idle_timeout_ms: i64,
+}
 
-fn config_record(fields: &[(&str, ConfigValue)]) -> ConfigValue {
-    let mut result = purust_core::RecordFields::new();
-    for (name, value) in fields {
-        result.insert((*name).to_owned(), value.clone());
-    }
-    ConfigValue::DynamicRecord(perceus_ptr::PerceusPtr::new(result))
+pub struct DbConfig {
+    pub store: DbSubConfig,
+    pub store_lock: DbSubConfig,
+    pub edge: DbSubConfig,
 }
-fn config_env(name: &str) -> ConfigValue {
-    ConfigValue::String(purust_core::purust_string_from_utf8(
-        &std::env::var(name).unwrap_or_default(),
-    ))
+
+pub struct MqConfig {
+    pub host: String,
+    pub port: i64,
+    pub user: String,
+    pub password: String,
 }
-fn config_int(name: &str, fallback: i64) -> ConfigValue {
+
+pub struct MailFromEmail {
+    pub transaction: String,
+    pub bug: String,
+    pub newsletter: String,
+}
+
+pub struct MailFrom {
+    pub name: String,
+    pub email: MailFromEmail,
+}
+
+pub struct MailTo {
+    pub bug: String,
+}
+
+pub struct MailConfig {
+    pub from: MailFrom,
+    pub to: MailTo,
+}
+
+pub struct SesConfig {
+    pub region: String,
+    pub access_key_id: String,
+    pub secret_access_key: String,
+}
+
+pub struct S3Config {
+    pub region: String,
+    pub bucket: String,
+    pub access_key_id: String,
+    pub secret_access_key: String,
+    pub url_base: String,
+}
+
+pub struct AwsConfig {
+    pub ses: SesConfig,
+    pub s3: S3Config,
+}
+
+pub struct AwsIam {
+    pub access_key_id: String,
+    pub secret_access_key: String,
+}
+
+pub struct SendyConfig {
+    pub license_key: String,
+    pub aws_iam: AwsIam,
+    pub user: String,
+    pub password: String,
+    pub api_key: String,
+    pub brand_id: String,
+    pub list_id: String,
+    pub host: String,
+}
+
+pub struct AuthConfig {
+    pub paseto_local_key: String,
+}
+
+pub struct HelloAssoConfig {
+    pub client_id: String,
+    pub client_secret: String,
+    pub webhook_secret: String,
+}
+
+pub struct MailchimpConfig {
+    pub api_key: String,
+    pub master_draft_id: String,
+    pub server_prefix: String,
+}
+
+pub struct RawInternalConfig {
+    pub name: String,
+    pub db: DbConfig,
+    pub mq: MqConfig,
+    pub mail: MailConfig,
+    pub aws: AwsConfig,
+    pub sendy: SendyConfig,
+    pub auth: AuthConfig,
+    pub hello_asso: HelloAssoConfig,
+    pub mailchimp: MailchimpConfig,
+}
+
+fn env(name: &str) -> String {
+    std::env::var(name).unwrap_or_default()
+}
+
+fn env_int(name: &str, fallback: i64) -> i64 {
     let input = std::env::var(name).unwrap_or_default();
-    let value = if input.is_empty() {
+    if input.is_empty() {
         fallback
     } else {
         input
             .parse()
-            .unwrap_or_else(|_| panic!("Invalid integer configuration: {}", name))
-    };
-    ConfigValue::Int(value)
+            .unwrap_or_else(|_| panic!("Invalid integer configuration: {name}"))
+    }
 }
-fn config_db(host: &str, database: &str, idle: i64) -> ConfigValue {
-    config_record(&[
-        ("host", config_env(host)),
-        ("directHost", config_env("POSTGRES_HOST")),
-        ("port", config_int("POSTGRES_PORT", 0)),
-        ("database", config_env(database)),
-        ("user", config_env("POSTGRES_USER")),
-        ("password", config_env("POSTGRES_PASSWORD")),
-        (
-            "idleTimeoutMs",
-            config_int("POSTGRES_IDLE_TIMEOUT_MS", idle),
-        ),
-    ])
+
+fn db(host: &str, database: &str, idle: i64) -> DbSubConfig {
+    DbSubConfig {
+        host: env(host),
+        direct_host: env("POSTGRES_HOST"),
+        port: env_int("POSTGRES_PORT", 0),
+        database: env(database),
+        user: env("POSTGRES_USER"),
+        password: env("POSTGRES_PASSWORD"),
+        idle_timeout_ms: env_int("POSTGRES_IDLE_TIMEOUT_MS", idle),
+    }
 }
-pub fn Config_InternalConfig__config() -> crate::UnknownType {
-    thread_local! { static CONFIG: std::cell::OnceCell<ConfigValue> = const { std::cell::OnceCell::new() }; }
-    CONFIG.with(|config| config.get_or_init(config_build).clone())
-}
-fn config_build() -> ConfigValue {
+
+pub fn _config() -> RawInternalConfig {
     // APP_NAME follows the existing Go FFI; timeout defaults follow the JS template.
-    config_record(&[
-        ("name", config_env("APP_NAME")),
-        (
-            "db",
-            config_record(&[
-                (
-                    "store",
-                    config_db("POSTGRES_HOST_STORE", "POSTGRES_DB_STORE", 30000),
-                ),
-                (
-                    "storeLock",
-                    config_db("POSTGRES_HOST_STORE_LOCK", "POSTGRES_DB_STORE", 2000),
-                ),
-                (
-                    "edge",
-                    config_db("POSTGRES_HOST_EDGE", "POSTGRES_DB_EDGE", 30000),
-                ),
-            ]),
-        ),
-        (
-            "mq",
-            config_record(&[
-                ("host", config_env("RABBITMQ_HOST")),
-                ("port", config_int("RABBITMQ_PORT", 0)),
-                ("user", config_env("RABBITMQ_USER")),
-                ("password", config_env("RABBITMQ_PASS")),
-            ]),
-        ),
-        (
-            "mail",
-            config_record(&[
-                (
-                    "from",
-                    config_record(&[
-                        ("name", config_env("MAIL_FROM_NAME")),
-                        (
-                            "email",
-                            config_record(&[
-                                ("transaction", config_env("MAIL_FROM_TRANSACTION_EMAIL")),
-                                ("bug", config_env("MAIL_FROM_BUG_EMAIL")),
-                                ("newsletter", config_env("MAIL_FROM_NEWSLETTER_EMAIL")),
-                            ]),
-                        ),
-                    ]),
-                ),
-                (
-                    "to",
-                    config_record(&[("bug", config_env("MAIL_TO_BUG_EMAIL"))]),
-                ),
-            ]),
-        ),
-        (
-            "helloAsso",
-            config_record(&[
-                ("clientId", config_env("HELLOASSO_CLIENT_ID")),
-                ("clientSecret", config_env("HELLOASSO_CLIENT_SECRET")),
-                ("webhookSecret", config_env("HELLOASSO_WEBHOOK_SECRET")),
-            ]),
-        ),
-        (
-            "aws",
-            config_record(&[
-                ("region", config_env("AWS_REGION")),
-                (
-                    "ses",
-                    config_record(&[
-                        ("region", config_env("AWS_REGION")),
-                        ("accessKeyId", config_env("SES_ACCESS_KEY")),
-                        ("secretAccessKey", config_env("SES_SECRET_ACCESS_KEY")),
-                    ]),
-                ),
-                (
-                    "s3",
-                    config_record(&[
-                        ("region", config_env("AWS_REGION")),
-                        ("bucket", config_env("S3_BUCKET")),
-                        ("accessKeyId", config_env("S3_ACCESS_KEY")),
-                        ("secretAccessKey", config_env("S3_SECRET_ACCESS_KEY")),
-                        ("urlBase", config_env("S3_URL_BASE")),
-                    ]),
-                ),
-            ]),
-        ),
-        (
-            "sendy",
-            config_record(&[
-                ("licenseKey", config_env("SENDY_LICENSE_KEY")),
-                (
-                    "awsIam",
-                    config_record(&[
-                        ("accessKeyId", config_env("SENDY_AWS_IAM_KEY")),
-                        ("secretAccessKey", config_env("SENDY_AWS_IAM_SECRET")),
-                    ]),
-                ),
-                ("user", config_env("SENDY_USER")),
-                ("password", config_env("SENDY_PASSWORD")),
-                ("apiKey", config_env("SENDY_API_KEY")),
-                ("brandId", config_env("SENDY_BRAND_ID")),
-                ("listId", config_env("SENDY_LIST_ID")),
-                ("host", config_env("NEWS_DNS_LEVEL_3_GTE")),
-            ]),
-        ),
-        (
-            "auth",
-            config_record(&[("pasetoLocalKey", config_env("AUTH_PASETO_LOCAL_KEY"))]),
-        ),
-        (
-            "mailchimp",
-            config_record(&[
-                ("apiKey", config_env("MAILCHIMP_API_KEY")),
-                ("masterDraftId", config_env("MAILCHIMP_MASTER_DRAFT_ID")),
-                ("serverPrefix", config_env("MAILCHIMP_SERVER_PREFIX")),
-            ]),
-        ),
-    ])
+    RawInternalConfig {
+        name: env("APP_NAME"),
+        db: DbConfig {
+            store: db("POSTGRES_HOST_STORE", "POSTGRES_DB_STORE", 30000),
+            store_lock: db("POSTGRES_HOST_STORE_LOCK", "POSTGRES_DB_STORE", 2000),
+            edge: db("POSTGRES_HOST_EDGE", "POSTGRES_DB_EDGE", 30000),
+        },
+        mq: MqConfig {
+            host: env("RABBITMQ_HOST"),
+            port: env_int("RABBITMQ_PORT", 0),
+            user: env("RABBITMQ_USER"),
+            password: env("RABBITMQ_PASS"),
+        },
+        mail: MailConfig {
+            from: MailFrom {
+                name: env("MAIL_FROM_NAME"),
+                email: MailFromEmail {
+                    transaction: env("MAIL_FROM_TRANSACTION_EMAIL"),
+                    bug: env("MAIL_FROM_BUG_EMAIL"),
+                    newsletter: env("MAIL_FROM_NEWSLETTER_EMAIL"),
+                },
+            },
+            to: MailTo {
+                bug: env("MAIL_TO_BUG_EMAIL"),
+            },
+        },
+        aws: AwsConfig {
+            ses: SesConfig {
+                region: env("AWS_REGION"),
+                access_key_id: env("SES_ACCESS_KEY"),
+                secret_access_key: env("SES_SECRET_ACCESS_KEY"),
+            },
+            s3: S3Config {
+                region: env("AWS_REGION"),
+                bucket: env("S3_BUCKET"),
+                access_key_id: env("S3_ACCESS_KEY"),
+                secret_access_key: env("S3_SECRET_ACCESS_KEY"),
+                url_base: env("S3_URL_BASE"),
+            },
+        },
+        sendy: SendyConfig {
+            license_key: env("SENDY_LICENSE_KEY"),
+            aws_iam: AwsIam {
+                access_key_id: env("SENDY_AWS_IAM_KEY"),
+                secret_access_key: env("SENDY_AWS_IAM_SECRET"),
+            },
+            user: env("SENDY_USER"),
+            password: env("SENDY_PASSWORD"),
+            api_key: env("SENDY_API_KEY"),
+            brand_id: env("SENDY_BRAND_ID"),
+            list_id: env("SENDY_LIST_ID"),
+            host: env("NEWS_DNS_LEVEL_3_GTE"),
+        },
+        auth: AuthConfig {
+            paseto_local_key: env("AUTH_PASETO_LOCAL_KEY"),
+        },
+        hello_asso: HelloAssoConfig {
+            client_id: env("HELLOASSO_CLIENT_ID"),
+            client_secret: env("HELLOASSO_CLIENT_SECRET"),
+            webhook_secret: env("HELLOASSO_WEBHOOK_SECRET"),
+        },
+        mailchimp: MailchimpConfig {
+            api_key: env("MAILCHIMP_API_KEY"),
+            master_draft_id: env("MAILCHIMP_MASTER_DRAFT_ID"),
+            server_prefix: env("MAILCHIMP_SERVER_PREFIX"),
+        },
+    }
 }

@@ -2,8 +2,6 @@ module Inter.Ui.Mod.Loader.Loader
   (loader
   ) where
 
-import Proem hiding (div)
-
 import Inter.Ui.Mod.Loader.Animation.Style (animation_)
 import Inter.Ui.Mod.Loader.Style.Style (loader_)
 import Inter.Ui.Mod.Loader.Style.Index (sheet)

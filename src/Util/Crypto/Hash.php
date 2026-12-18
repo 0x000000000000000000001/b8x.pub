@@ -1,27 +1,27 @@
 <?php
+declare(strict_types=1);
 
-$exports['_md5'] = static fn($input) => hash('md5', $input);
-$exports['_sha256'] = static fn($input) => hash('sha256', $input);
+namespace Util\Crypto;
 
-$exports['_xxhash64'] = static function ($input) {
-    return static function ($onError, $onSuccess) use ($input) {
-        $cancel = static fn($reason, $onCancelerError, $onCancelerSuccess) => $onCancelerSuccess(
-            null,
-        );
-        try {
-            if (!\in_array('xxh64', \hash_algos(), true)) {
-                throw new \RuntimeException('xxh64 is not available in this PHP build');
-            }
-            $result = hash('xxh64', $input);
-        } catch (\Throwable $failure) {
-            $onError($failure);
-            return $cancel;
-        }
-        $onSuccess($result);
-        return $cancel;
-    };
-};
+function _md5(string $input): string
+{
+    return \hash('md5', $input);
+}
 
-$exports['hmacSha256'] = static fn($secret, $message) => hash_hmac('sha256', $message, $secret);
+function _sha256(string $input): string
+{
+    return \hash('sha256', $input);
+}
 
-return $exports;
+function _xxhash64(string $input): string
+{
+    if (!\in_array('xxh64', \hash_algos(), true)) {
+        throw new \RuntimeException('xxh64 is not available in this PHP build');
+    }
+    return \hash('xxh64', $input);
+}
+
+function hmacSha256(string $secret, string $message): string
+{
+    return \hash_hmac('sha256', $message, $secret);
+}

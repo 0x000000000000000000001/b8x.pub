@@ -1,14 +1,16 @@
 <?php
+declare(strict_types=1);
 
-$_generateUlid = function() {
-    return strtolower((new \Symfony\Component\Uid\Ulid())->toBase32());
-};
+namespace Util\Type;
 
-$_isValid = function($ulid) {
-    return \Symfony\Component\Uid\Ulid::isValid($ulid);
-};
+use Symfony\Component\Uid\Ulid;
 
-$exports['_generateUlid'] = $_generateUlid;
-$exports['_isValid'] = $_isValid;
+function _generateUlid(): string
+{
+    return \strtolower((new Ulid())->toBase32());
+}
 
-return $exports;
+function _isValid(string $ulid): bool
+{
+    return Ulid::isValid($ulid);
+}

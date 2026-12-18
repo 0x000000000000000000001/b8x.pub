@@ -1,7 +1,5 @@
 module Core.Feat.Membership.Message.Command.ChangeUserEmail.Filter where
 
-import Proem hiding ((&&), (||))
-
 import Core.Event.Filter (Filter(..), by)
 import Core.Event.UserEmailChanged.UserEmailChanged (UserEmailChanged)
 import Core.Feat.Membership.Message.Command.ChangeUserEmail.Payload (Payload)

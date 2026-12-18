@@ -1,15 +1,14 @@
-pub fn Util_Type_String_String_removeAccents(input: String) -> String {
-    use purust_core::{purust_char_from_code_unit, purust_string_to_utf16};
-    let mut result = String::with_capacity(input.len());
+pub fn removeAccents(input: &[u16]) -> Vec<u16> {
+    let mut result = Vec::with_capacity(input.len());
     let mut run = String::new();
     // Normalize valid scalar runs, retaining isolated UTF-16 units as barriers.
-    for decoded in char::decode_utf16(purust_string_to_utf16(&input)) {
+    for decoded in char::decode_utf16(input.iter().copied()) {
         match decoded {
             Ok(c) => run.push(c),
             Err(error) => {
                 append_without_accents(&mut result, &run);
                 run.clear();
-                result.push(purust_char_from_code_unit(error.unpaired_surrogate()));
+                result.push(error.unpaired_surrogate());
             }
         }
     }
@@ -17,26 +16,31 @@ pub fn Util_Type_String_String_removeAccents(input: String) -> String {
     result
 }
 
-fn append_without_accents(result: &mut String, run: &str) {
+fn append_without_accents(result: &mut Vec<u16>, run: &str) {
     use unicode_normalization::UnicodeNormalization;
     // JS removes only U+0300..U+036F after NFD, not all combining marks or NFKD.
-    let normalized: String = run.nfd().filter(|c| !('\u{0300}'..='\u{036f}').contains(c)).collect();
-    result.push_str(&purust_core::purust_string_from_utf8(&normalized));
+    let mut buf = [0_u16; 2];
+    for c in run.nfd().filter(|c| !('\u{0300}'..='\u{036f}').contains(c)) {
+        result.extend_from_slice(c.encode_utf16(&mut buf));
+    }
 }
 
-pub fn Util_Type_String_String_upperCaseFirst(input: String) -> String {
+pub fn upperCaseFirst(input: &[u16]) -> Vec<u16> {
     case_first(input, true)
 }
 
-pub fn Util_Type_String_String_lowerCaseFirst(input: String) -> String {
+pub fn lowerCaseFirst(input: &[u16]) -> Vec<u16> {
     case_first(input, false)
 }
 
-fn case_first(input: String, upper: bool) -> String {
-    let Some(first) = input.chars().next() else { return input; };
-    let unit = purust_core::purust_char_to_code_unit(first);
+fn case_first(input: &[u16], upper: bool) -> Vec<u16> {
+    let Some(&unit) = input.first() else {
+        return Vec::new();
+    };
     // charAt(0) selects one code unit, even at the start of a surrogate pair.
-    let Some(character) = char::from_u32(unit as u32) else { return input; };
+    let Some(character) = char::from_u32(u32::from(unit)) else {
+        return input.to_vec();
+    };
     // Pin Unicode 16 with the JS reference instead of depending on rustc's tables.
     let mapping = if upper {
         unicode_case_mapping::to_uppercase(character)
@@ -44,10 +48,15 @@ fn case_first(input: String, upper: bool) -> String {
         let [first, second] = unicode_case_mapping::to_lowercase(character);
         [first, second, 0]
     };
-    if mapping[0] == 0 { return input; }
-    let mapped: String = mapping.into_iter().filter(|point| *point != 0)
-        .map(|point| char::from_u32(point).expect("Unicode case mapping must contain scalars")).collect();
-    let mut result = purust_core::purust_string_from_utf8(&mapped);
-    result.push_str(&input[first.len_utf8()..]);
+    if mapping[0] == 0 {
+        return input.to_vec();
+    }
+    let mut result = Vec::with_capacity(input.len() + 2);
+    let mut buf = [0_u16; 2];
+    for point in mapping.into_iter().filter(|point| *point != 0) {
+        let mapped = char::from_u32(point).expect("Unicode case mapping must contain scalars");
+        result.extend_from_slice(mapped.encode_utf16(&mut buf));
+    }
+    result.extend_from_slice(&input[1..]);
     result
 }

@@ -35,7 +35,36 @@ type AuthConfig =
 fullModuleName :: String
 fullModuleName = "Config.InternalConfig"
 
-foreign import _config :: InternalConfig
+type RawInternalConfig =
+  { name :: String
+  , db :: DbConfig
+  , mq ::
+      { host :: String
+      , port :: Int
+      , user :: String
+      , password :: String
+      }
+  , mail ::
+      { from ::
+          { name :: String
+          , email ::
+              { transaction :: String
+              , bug :: String
+              , newsletter :: String
+              }
+          }
+      , to ::
+          { bug :: String
+          }
+      }
+  , aws :: AwsConfig
+  , sendy :: SendyConfig
+  , auth :: AuthConfig
+  , helloAsso :: HelloAssoConfig
+  , mailchimp :: MailchimpConfig
+  }
+
+foreign import _config :: RawInternalConfig
 
 type DbConfig =
   { store :: DbSubConfig
