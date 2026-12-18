@@ -1,4 +1,3 @@
-// Match the Node FFI's he 1.2.0 defaults over lossless UTF-16 code units.
 pub fn _encodeHtmlEntities(input: &[u16]) -> Vec<u16> {
     let mut output = Vec::with_capacity(input.len());
     let mut index = 0;
@@ -21,15 +20,6 @@ pub fn _encodeHtmlEntities(input: &[u16]) -> Vec<u16> {
     output
 }
 
-fn html_should_encode(point: u32) -> bool {
-    // Preserve NUL, LF, CR and the C1 characters whose numeric references
-    // decode to different characters. Other non-printable/non-ASCII values
-    // and the six unsafe ASCII symbols use uppercase hexadecimal references.
-    matches!(point, 0x01..=0x09 | 0x0b..=0x0c | 0x0e..=0x1f |
-        0x22 | 0x26 | 0x27 | 0x3c | 0x3e | 0x60 | 0x7f | 0x81 |
-        0x8d | 0x8f | 0x90 | 0x9d | 0xa0..=0x10ffff)
-}
-
 pub fn _decodeHtmlEntities(input: &[u16]) -> Vec<u16> {
     let mut output = Vec::with_capacity(input.len());
     let mut remaining = input;
@@ -45,6 +35,26 @@ pub fn _decodeHtmlEntities(input: &[u16]) -> Vec<u16> {
     }
     output.extend_from_slice(remaining);
     output
+}
+
+// ---------------------------------------------------------------------------
+// Node `he 1.2.0` compatibility layer (lossless UTF-16 + HTML5 entity table)
+//
+// Everything below exists only so b8x can keep multiple FFI backends
+// (.js, .go, .php, .rs) side by side with bit-for-bit Node `he 1.2.0` parity
+// (including lossless UTF-16, semicolonless forms, and C1 replacements) as a
+// multi-target PureScript universality demo. That is never a constraint in a
+// real project: a Rust-targeted project would simply delegate to a standard
+// crate (such as `html-escape`) in a few lines, like Encode.go and Encode.php.
+// ---------------------------------------------------------------------------
+
+fn html_should_encode(point: u32) -> bool {
+    // Preserve NUL, LF, CR and the C1 characters whose numeric references
+    // decode to different characters. Other non-printable/non-ASCII values
+    // and the six unsafe ASCII symbols use uppercase hexadecimal references.
+    matches!(point, 0x01..=0x09 | 0x0b..=0x0c | 0x0e..=0x1f |
+        0x22 | 0x26 | 0x27 | 0x3c | 0x3e | 0x60 | 0x7f | 0x81 |
+        0x8d | 0x8f | 0x90 | 0x9d | 0xa0..=0x10ffff)
 }
 
 fn html_reference(input: &[u16]) -> Option<(Vec<u16>, usize)> {

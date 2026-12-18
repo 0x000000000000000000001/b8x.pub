@@ -22,6 +22,17 @@ pub fn _untag(
     )
 }
 
+// ---------------------------------------------------------------------------
+// Lossless UTF-16 regex scanner (legacy JS compatibility layer)
+//
+// Everything below exists only so b8x can keep multiple FFI backends
+// (.js, .go, .php, .rs) side by side with code-unit-for-code-unit JS UTF-16
+// parity (including unpaired surrogates) as a multi-target PureScript
+// universality demo. That is never a constraint in a real project: a
+// Rust-targeted project working on UTF-8 `&str` would only need a short regex
+// replacement, like Clean.go and Clean.php.
+// ---------------------------------------------------------------------------
+
 fn is_tag_name_unit(unit: u16) -> bool {
     unit <= 0x7f
         && matches!(unit as u8, b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b':' | b'-')

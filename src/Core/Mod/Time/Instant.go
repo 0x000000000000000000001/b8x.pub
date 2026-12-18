@@ -10,39 +10,6 @@ import (
 	"time"
 )
 
-var (
-	parisOnce sync.Once
-	parisLoc  *time.Location
-	isoRegexp = regexp.MustCompile(`^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?([Zz]|[+-]\d{2}:?\d{2})?)?$`)
-)
-
-func getParisLocation() *time.Location {
-	parisOnce.Do(func() {
-		loc, err := time.LoadLocation("Europe/Paris")
-		if err != nil {
-			loc = time.FixedZone("CET", 3600)
-		}
-		parisLoc = loc
-	})
-	return parisLoc
-}
-
-var frenchMonths = [13]string{
-	"",
-	"janvier",
-	"février",
-	"mars",
-	"avril",
-	"mai",
-	"juin",
-	"juillet",
-	"août",
-	"septembre",
-	"octobre",
-	"novembre",
-	"décembre",
-}
-
 func _ToIsoString(ms float64) string {
 	totalMs := int64(ms)
 	sec := totalMs / 1000
@@ -136,4 +103,46 @@ func _ParseParisTime(just func(string) any, nothing any, year int64, month int64
 	t := time.Date(int(year), time.Month(month), int(day), int(hour), int(minute), 0, 0, loc).UTC()
 	return just(fmt.Sprintf("%04d-%02d-%02dT%02d:%02d:%02d.000Z",
 		t.Year(), int(t.Month()), t.Day(), t.Hour(), t.Minute(), t.Second()))
+}
+
+// ---------------------------------------------------------------------------
+// Timezone & ECMAScript ISO parsing helpers (legacy JS Instant.js compatibility)
+//
+// Exists so b8x can keep multiple FFI backends (.js, .go, .php, .rs) side by
+// side with exact ECMAScript Date.parse / Instant.js parity as a multi-target
+// PureScript universality demo (never a constraint in a real single-target
+// Go project).
+// ---------------------------------------------------------------------------
+
+var (
+	parisOnce sync.Once
+	parisLoc  *time.Location
+	isoRegexp = regexp.MustCompile(`^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?([Zz]|[+-]\d{2}:?\d{2})?)?$`)
+)
+
+func getParisLocation() *time.Location {
+	parisOnce.Do(func() {
+		loc, err := time.LoadLocation("Europe/Paris")
+		if err != nil {
+			loc = time.FixedZone("CET", 3600)
+		}
+		parisLoc = loc
+	})
+	return parisLoc
+}
+
+var frenchMonths = [13]string{
+	"",
+	"janvier",
+	"février",
+	"mars",
+	"avril",
+	"mai",
+	"juin",
+	"juillet",
+	"août",
+	"septembre",
+	"octobre",
+	"novembre",
+	"décembre",
 }

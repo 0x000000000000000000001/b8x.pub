@@ -1,4 +1,27 @@
 pub fn removeAccents(input: &[u16]) -> Vec<u16> {
+    remove_accents_utf16(input)
+}
+
+pub fn upperCaseFirst(input: &[u16]) -> Vec<u16> {
+    case_first(input, true)
+}
+
+pub fn lowerCaseFirst(input: &[u16]) -> Vec<u16> {
+    case_first(input, false)
+}
+
+// ---------------------------------------------------------------------------
+// Lossless UTF-16 & Unicode 16 helpers (legacy JS compatibility layer)
+//
+// Everything below exists only so b8x can keep multiple FFI backends
+// (.js, .go, .php, .rs) side by side with exact JS UTF-16 parity (unpaired
+// surrogates, JS NFD + U+0300..U+036F stripping, charAt(0) on surrogate pairs,
+// and pinned Unicode 16 tables) as a multi-target PureScript universality demo.
+// That is never a constraint in a real project: a Rust-targeted project using
+// UTF-8 `&str` would only need a few lines directly inside the functions above.
+// ---------------------------------------------------------------------------
+
+fn remove_accents_utf16(input: &[u16]) -> Vec<u16> {
     let mut result = Vec::with_capacity(input.len());
     let mut run = String::new();
     // Normalize valid scalar runs, retaining isolated UTF-16 units as barriers.
@@ -23,14 +46,6 @@ fn append_without_accents(result: &mut Vec<u16>, run: &str) {
     for c in run.nfd().filter(|c| !('\u{0300}'..='\u{036f}').contains(c)) {
         result.extend_from_slice(c.encode_utf16(&mut buf));
     }
-}
-
-pub fn upperCaseFirst(input: &[u16]) -> Vec<u16> {
-    case_first(input, true)
-}
-
-pub fn lowerCaseFirst(input: &[u16]) -> Vec<u16> {
-    case_first(input, false)
 }
 
 fn case_first(input: &[u16], upper: bool) -> Vec<u16> {

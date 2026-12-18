@@ -1,20 +1,6 @@
 use std::sync::{Mutex, OnceLock};
 
-struct LockKeyState {
-    process_id: u16,
-    counter: u16,
-}
-
-impl LockKeyState {
-    fn next(&mut self, milliseconds: u128) -> String {
-        self.counter = (self.counter + 1) % 1000;
-        format!("{milliseconds}{:03}{:03}", self.process_id, self.counter)
-    }
-}
-
 pub fn generateLockKeyStr() -> String {
-    // Match the JS process-wide random suffix and modulo-1000 sequence.
-    // Serialize the clock read with the counter, including in Arc mode.
     static STATE: OnceLock<Mutex<LockKeyState>> = OnceLock::new();
     let mut state = STATE
         .get_or_init(|| {
@@ -30,6 +16,27 @@ pub fn generateLockKeyStr() -> String {
         .expect("clock predates Unix epoch")
         .as_millis();
     state.next(milliseconds)
+}
+
+// ---------------------------------------------------------------------------
+// Lock key sequence state (legacy JS EventStore.js compatibility layer)
+//
+// Exists to match the JS process-wide random 3-digit suffix and modulo-1000
+// sequence so b8x keeps multiple FFI backends (.js, .go, .php, .rs) side by
+// side as a multi-target PureScript universality demo (never a constraint in
+// a real single-target project).
+// ---------------------------------------------------------------------------
+
+struct LockKeyState {
+    process_id: u16,
+    counter: u16,
+}
+
+impl LockKeyState {
+    fn next(&mut self, milliseconds: u128) -> String {
+        self.counter = (self.counter + 1) % 1000;
+        format!("{milliseconds}{:03}{:03}", self.process_id, self.counter)
+    }
 }
 
 #[cfg(test)]

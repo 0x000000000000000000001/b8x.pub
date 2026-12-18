@@ -34,6 +34,73 @@ func _CreateConnectionPoolHandle(host string, port int64, database string, user 
 
 func _CloseHandle(pool *pgxpool.Pool) { pool.Close() }
 
+func _Query(ctx context.Context, encodeJson func(any) string, handle postgresQuerier, query string, params []any) ([]any, error) {
+	prepared, err := postgresParameters(encodeJson, params)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := handle.Query(ctx, query, prepared...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	results := make([]any, 0)
+	fields := rows.FieldDescriptions()
+	for rows.Next() {
+		values, err := rows.Values()
+		if err != nil {
+			return nil, err
+		}
+		row := make(map[string]any, len(fields))
+		for i, field := range fields {
+			row[field.Name] = values[i]
+		}
+		results = append(results, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+
+func _QueryCount(ctx context.Context, encodeJson func(any) string, handle postgresQuerier, query string, params []any) (int64, error) {
+	prepared, err := postgresParameters(encodeJson, params)
+	if err != nil {
+		return 0, err
+	}
+	tag, err := handle.Exec(ctx, query, prepared...)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+func _EscapeIdentifier(identifier string) string {
+	return `"` + strings.ReplaceAll(identifier, `"`, `""`) + `"`
+}
+
+// A successful delivery transfers ownership to the PureScript caller. If
+// cancellation wins during acquisition, the adapter invokes the release once.
+func _Dedicate(ctx context.Context, pool *pgxpool.Pool) (*pgxpool.Conn, func(), error) {
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	return conn, conn.Release, nil
+}
+
+func _Release(conn *pgxpool.Conn) { conn.Release() }
+
+// ---------------------------------------------------------------------------
+// Dynamic Foreign -> SQL parameter adapter (legacy JS / node-pg compatibility)
+//
+// Everything below exists only so b8x can keep multiple FFI backends
+// (.js, .go, .php, .rs) side by side against the exact same unchanged
+// Postgres.purs (`Array Foreign` / node-pg contract) as a multi-target
+// PureScript universality demo. That is never a constraint in a real project:
+// a Go-targeted project using typed parameters would only need the FFI above.
+// ---------------------------------------------------------------------------
+
 // These are the application's SQL parameter conventions, including its chosen
 // JSON serializer. Transporting Foreign values does not choose SQL encoding.
 func postgresParameters(encodeJson func(any) string, params []any) ([]any, error) {
@@ -120,60 +187,3 @@ func postgresArrayParameter(encodeJson func(any) string, values []any) (pgtype.A
 	array.Dims = append(array.Dims, childDims...)
 	return array, nil
 }
-
-func _Query(ctx context.Context, encodeJson func(any) string, handle postgresQuerier, query string, params []any) ([]any, error) {
-	prepared, err := postgresParameters(encodeJson, params)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := handle.Query(ctx, query, prepared...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	results := make([]any, 0)
-	fields := rows.FieldDescriptions()
-	for rows.Next() {
-		values, err := rows.Values()
-		if err != nil {
-			return nil, err
-		}
-		row := make(map[string]any, len(fields))
-		for i, field := range fields {
-			row[field.Name] = values[i]
-		}
-		results = append(results, row)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return results, nil
-}
-
-func _QueryCount(ctx context.Context, encodeJson func(any) string, handle postgresQuerier, query string, params []any) (int64, error) {
-	prepared, err := postgresParameters(encodeJson, params)
-	if err != nil {
-		return 0, err
-	}
-	tag, err := handle.Exec(ctx, query, prepared...)
-	if err != nil {
-		return 0, err
-	}
-	return tag.RowsAffected(), nil
-}
-
-func _EscapeIdentifier(identifier string) string {
-	return `"` + strings.ReplaceAll(identifier, `"`, `""`) + `"`
-}
-
-// A successful delivery transfers ownership to the PureScript caller. If
-// cancellation wins during acquisition, the adapter invokes the release once.
-func _Dedicate(ctx context.Context, pool *pgxpool.Pool) (*pgxpool.Conn, func(), error) {
-	conn, err := pool.Acquire(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	return conn, conn.Release, nil
-}
-
-func _Release(conn *pgxpool.Conn) { conn.Release() }
