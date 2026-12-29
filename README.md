@@ -5,7 +5,7 @@
 <h1 align="center">📚<br>b8x</h1>
 
 <p align="center">
-  A real-world, production-ready web platform built <strong>100% in <a href="https://www.purescript.org/">PureScript</a></strong>.
+  A real-world, production web platform built <strong>100% in <a href="https://www.purescript.org/">PureScript</a></strong>.
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 ---
 
-My primary intention with this project is to demonstrate that **coding a large-scale, real-world web application in PureScript is not only possible, but immensely enjoyable and robust.** It aims to help move PureScript beyond its perceived "experimental" status and serves as a comprehensive, living guide to the concerns that matter most to everyday web developers.
+My goal with `b8x` is simple: demonstrate that **building a large-scale, real-world web application in PureScript is not only viable, but genuinely enjoyable and rock solid.** It aims to move PureScript past its "experimental" reputation and serve as a concrete, living reference for everyday web engineering.
 
 As with any living production codebase, a few areas still have cleanup ahead of them (see [Current status](#current-status)).
 
@@ -26,7 +26,7 @@ As with any living production codebase, a few areas still have cleanup ahead of 
 
 ## Performance and scale
 
-The architecture is not only about safety and type-level guarantees; it is also engineered for speed and strict resource efficiency. A high-traffic load test highlighted the gap between the legacy stack and the event-sourced PureScript engine:
+Strong types and purity did not come at the expense of speed. Under high-traffic load testing, the event-sourced PureScript engine leaves the legacy WordPress stack several orders of magnitude behind:
 
 ![Page response latency: b8x PureScript event-sourced vs Legacy WordPress, log scale (lower is better)](docs/assets/bench-page-latency.svg?v=8d9e4fbb)
 
@@ -44,6 +44,10 @@ The architecture is not only about safety and type-level guarantees; it is also 
 
 ### What this means at scale
 
+On a single budget-friendly **2 CPU cores / 8 GB RAM** server (less powerful than a standard laptop), those numbers translate to **~22M to ~110M requests/day** (~11M to ~60M users/day), rivaling major national newspapers.
+
+Server upgrades will not be needed for the foreseeable future, giving predictable costs where image storage is effectively the only growing line item (a few extra cents per year).
+
 <details>
 <summary>Traffic capacity projections (optimal vs. peak)</summary>
 
@@ -54,20 +58,18 @@ The architecture is not only about safety and type-level guarantees; it is also 
 
 </details>
 
-These numbers rival major national newspapers, yet the entire stack runs effortlessly on a single budget-friendly **2 CPU cores / 8 GB RAM** server (less powerful than a standard laptop).
-
-This level of efficiency guarantees extreme financial predictability: server upgrades will not be necessary for the foreseeable future, leaving image storage as the only growing cost (a few extra cents per year).
-
-<sub>*Note: same story for backend API calls, with a factor ranging from 0.2 to 0.7 depending on the endpoint.*</sub>
+<sub>*Note: backend API calls follow the same profile, with a factor ranging from 0.2 to 0.7 depending on the endpoint.*</sub>
 
 ---
 
 ## Polyglot and runtime-agnostic in production (`octopurs`)
 
-**[books.actualitte.com](https://books.actualitte.com) runs live in production on [`octopurs`](https://github.com/0x000000000000000000001/octopurs)**, compiling **one standard PureScript 0.15 codebase** (**1,858** app modules, **2,711** total with dependencies, one unified `spago.yaml`) into **4 active runtimes collaborating inside a single API container**, all on that same **2 vCPU / 8 GB RAM** VPS:
+**[books.actualitte.com](https://books.actualitte.com) runs live in production on [`octopurs`](https://github.com/0x000000000000000000001/octopurs)**, compiling **one standard PureScript 0.15 codebase** (**1,858** app modules, **2,711** total with dependencies, one unified `spago.yaml`) into **4 active runtimes collaborating inside a single API container** on that same **2 vCPU / 8 GB RAM** VPS.
+
+**Node.js (`purjs`)** orchestrates HTTP, PostgreSQL, RabbitMQ, and background workers, while offloading targeted operations over warm local Unix sockets (~0.05 to ~0.09 ms) to **Go (`gopurs`)** for HTML excerpts, **Rust (`purust`)** for HTTP ETag `xxhash64`, and **PHP (`phpurs`)** for PASETO v3.local sessions. The **Halogen** browser frontend builds from the exact same repository with **`0`** IPC endpoints and zero worker overhead.
 
 <details>
-<summary>Active runtimes breakdown (Node.js, Go, Rust, PHP, Browser JS)</summary>
+<summary>Active runtimes breakdown (modules, binary sizes & code links)</summary>
 
 | Runtime | Compiler / Call | Responsibility in `b8x` | Key numbers & notes |
 | --- | --- | --- | --- |
@@ -79,11 +81,11 @@ This level of efficiency guarantees extreme financial predictability: server upg
 
 </details>
 
-The full **288-test integration suite** (live PostgreSQL + multi-runtime Go/Rust/PHP calls) runs as a single command over this polyglot stack.
+The full **288-test integration suite** (live PostgreSQL + multi-runtime Go/Rust/PHP calls) runs in a single command across this polyglot stack.
 
 ### Single-target mode on demand (`--single-target`)
 
-Moving to `octopurs` does **not** make single-runtime builds obsolete; it replaces the old manual symlink-swapping workflow with a first-class `--single-target` switch (via [`bin/target`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/bin/target) and [`bin/build`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/bin/build)) on the same unified `spago.yaml`:
+Moving to `octopurs` does **not** make single-runtime builds obsolete. It replaces the old manual symlink-swapping setup with a first-class `--single-target` switch (via [`bin/target`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/bin/target) and [`bin/build`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/bin/build)) on the same unified `spago.yaml`:
 
 ```bash
 bin/target auto       # Default: polyglot mode following @Go / @Rust / @PHP calls
@@ -92,11 +94,13 @@ bin/build -t go       # Collapse the entire backend onto Go (0 IPC, 0 workers)
 bin/target php        # Set default single-target (auto|js|go|rust|php|python|erlang)
 ```
 
-Forcing a single target collapses the whole call graph into **one runtime** (`0` IPC, `0` workers, falling back transparently to each leaf module's local `Native.*` implementation) without touching a single line of PureScript application code. Beyond the live 4-runtime production stack, the full 2,711-module workspace is continuously cross-validated in CI across **5 autonomous PureScript compilers**: [`purjs`](https://github.com/0x000000000000000000001/purjs), [`gopurs`](https://github.com/0x000000000000000000001/gopurs), [`phpurs`](https://github.com/0x000000000000000000001/phpurs), [`purust`](https://github.com/0x000000000000000000001/purust) (`cargo check`), and [`pypurs`](https://github.com/0x000000000000000000001/pypurs) (`py_compile`).
+Forcing a single target collapses the entire call graph into **one runtime** (`0` IPC, `0` workers, falling back transparently to each leaf module's local `Native.*` implementation) without touching a single line of PureScript application code.
+
+Beyond the live 4-runtime production stack, the full 2,711-module workspace is continuously cross-validated in CI across **5 autonomous PureScript compilers**: [`purjs`](https://github.com/0x000000000000000000001/purjs), [`gopurs`](https://github.com/0x000000000000000000001/gopurs), [`phpurs`](https://github.com/0x000000000000000000001/phpurs), [`purust`](https://github.com/0x000000000000000000001/purust) (`cargo check`), and [`pypurs`](https://github.com/0x000000000000000000001/pypurs) (`py_compile`).
 
 #### Earlier full-backend swap demo (now unified under `--single-target`)
 
-Before running multiple runtimes side by side with `octopurs`, the entire `b8x` test suite and API were already validated by swapping the whole backend from Node.js to PHP ([`phpurs`](https://github.com/0x000000000000000000001/phpurs), running with its own native event loop and HTTP server, no PHP-FPM needed) or to natively compiled Go ([`gopurs`](https://github.com/0x000000000000000000001/gopurs), compiling into a single ultra-lightweight native binary that starts instantly) with zero application code changes:
+Before running multiple runtimes side by side with `octopurs`, the entire `b8x` test suite and API were validated by swapping the whole backend from Node.js to PHP ([`phpurs`](https://github.com/0x000000000000000000001/phpurs), running its own native event loop and HTTP server with no PHP-FPM) or natively compiled Go ([`gopurs`](https://github.com/0x000000000000000000001/gopurs), compiling into a single ultra-lightweight native binary that starts instantly) with zero application code changes.
 
 **Tests:**
 
@@ -110,29 +114,29 @@ Before running multiple runtimes side by side with `octopurs`, the entire `b8x` 
   <video src="https://github.com/user-attachments/assets/bed48187-70b3-4886-9f68-af76516a8c6d" autoplay loop muted playsinline width="100%"></video>
 </div>
 
-For a deeper dive into this concept, read the full article: [The ultimate polymorphism: PureScript as a universal language](https://dev.to/0x1/the-ultimate-polymorphism-purescript-as-a-universal-language-5gdi).
+For a deeper dive, read the full article: [The ultimate polymorphism: PureScript as a universal language](https://dev.to/0x1/the-ultimate-polymorphism-purescript-as-a-universal-language-5gdi).
 
 ---
 
 ## Philosophy: safety first, no implicit hell
 
-Change just one tiny letter in something critical inside the business logic (for example `by @"id" ...` -> `by @"if" ...`), and the compiler immediately refuses the change.
+Change a single letter in critical business logic (for example `by @"id" ...` -> `by @"if" ...`), and the compiler immediately rejects it.
 
-Everything is built with uncompromising safety in mind. **Types are explicit**, constraints come afterwards, and there is no "implicit hell". If it compiles, you can deploy with a peace of mind that quickly becomes your new normal.
+Everything is built around uncompromising safety: **types are explicit**, constraints come afterwards, and there is no "implicit hell". Once it compiles, deploying with calm confidence quickly becomes the new normal.
 
 ---
 
 ## Architecture and patterns
 
-`b8x` applies classic software architecture principles in a purely functional setting:
+`b8x` brings classic software architecture patterns into a purely functional setting:
 
-- **100% PureScript (isomorphic & polyglot via [`octopurs`](https://github.com/0x000000000000000000001/octopurs)):** from the polyglot backend (Node.js orchestrator + Go, Rust, and PHP workers) to the Halogen browser UI and background workers, the entire application lives in one standard PureScript 0.15 codebase.
-- **Hexagonal architecture (ports & adapters) / SOLID:** implemented the FP way, originally inspired by [this article](https://deque.blog/2017/07/06/hexagonal-architecture-a-less-declarative-free-monad/) and taken further with modern specialized libraries. Interfaces (Ports) are modeled using Algebraic Effects and the Free Monad pattern, and are interpreted into real side effects at the very last moment, exclusively in `Inter` entrypoints (via specialized monads such as `ApiM`):
-  - `src/Core`: pure business logic, heavily isolated from the outside world.
-  - `src/Infra` & `src/Inter`: adapters (UI, API, CLI, Workers).
-- **Event sourcing & CQRS:** application state is a sequence of events, with Commands and Projections strictly separated. Thanks to the algebraic-effects / Free-Monad hexagonal style, separation of concerns remains absolute: even Projections and their Finders are pure algebraic constructs in `Core`, without a single trace of concrete implementation (such as SQL). They are built using a pure micro-DSL (`add`, `del`, `update`) and live naturally in `Core`, right next to their Features.
-- **Domain-driven design (DDD):** modeled following [Rico Fritzsche's approach](https://blog.ricofritzsche.de) so the code closely reflects actual business needs (his blog is well worth a read).
-- **Pragmatic infrastructure:** designed under tight financial constraints, optimizing for disk usage over RAM (PostgreSQL, robust file-system caching, RabbitMQ).
+- **100% PureScript (isomorphic & polyglot via [`octopurs`](https://github.com/0x000000000000000000001/octopurs)):** backend orchestrator (Node.js), native workers (Go, Rust, PHP), background jobs, and the Halogen browser UI all live in one standard PureScript 0.15 codebase.
+- **Hexagonal architecture (ports & adapters) / SOLID:** built the FP way, originally inspired by [this article](https://deque.blog/2017/07/06/hexagonal-architecture-a-less-declarative-free-monad/) and pushed further with modern specialized libraries. Ports are defined with Algebraic Effects and the Free Monad pattern, and interpreted into concrete side effects only at the edge inside `Inter` entrypoints (via specialized monads such as `ApiM`):
+  - `src/Core`: pure business logic, isolated from the outside world.
+  - `src/Infra` & `src/Inter`: concrete adapters (UI, API, CLI, Workers).
+- **Event sourcing & CQRS:** state is modeled as a sequence of events, with Commands and Projections strictly separated. Thanks to the algebraic-effects / Free-Monad hexagonal style, even Projections and their Finders stay completely pure algebraic constructs in `Core` with zero concrete implementation details (no SQL). They use a pure micro-DSL (`add`, `del`, `update`) and live right next to their Features in `Core`.
+- **Domain-driven design (DDD):** follows [Rico Fritzsche's approach](https://blog.ricofritzsche.de) so the code closely reflects real business needs (his blog is well worth reading).
+- **Pragmatic infrastructure:** shaped by tight financial constraints, favoring disk usage over RAM (PostgreSQL, robust file-system caching, RabbitMQ).
 
 ### Project structure
 
@@ -151,73 +155,77 @@ src/
 ```
 
 > [!NOTE]
-> **Pragmatic vertical slicing:** while the architecture is fundamentally hexagonal, a deliberate compromise favors maximal *Vertical Slicing*. When infrastructure or interface code strictly belongs to a single business module (for example an `Author` feature), those parts of `Infra` and `Inter` are placed inside the `Core` module's directory under explicit `Infra/...` and `Inter/...` subfolders. This avoids constant jumping across global trees and keeps each vertical slice self-contained when evolving business logic, while staying concise in scope (indexes, utility CLI commands, and similar glue).
+> **Pragmatic vertical slicing:** while the architecture is fundamentally hexagonal, it makes a deliberate compromise for maximal *Vertical Slicing*. When infrastructure or interface code belongs strictly to a single business module (such as an `Author` feature), those parts of `Infra` and `Inter` live inside the `Core` module's directory under explicit `Infra/...` and `Inter/...` subfolders. This cuts cross-tree navigation while keeping each vertical slice concise (indexes, utility CLI commands, and similar glue).
 
 ---
 
 ## Interesting techniques
 
-The codebase explores a range of expressive PureScript and systems patterns.
-
 ### Type system and functional core
 
-- **Custom prelude ([`Proem`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Proem.purs)) & symbolic functions:** replaces verbose standard combinators with math, Greek, and Latin-inspired symbols for concise, visual data pipelines: `compose` becomes `◁`, `const` becomes `κ`, and `pure` becomes `η`. Typing them stays effortless via lightweight VS Code snippets that expand standard names automatically.
-- **Type-level programming (`RowList`):** heavy use of `RowList` and zero-cost coercion eliminates repetitive boilerplate, such as generating PostgreSQL indexes automatically or validating event payloads at compile time.
-- **Extensible effects with `Run`:** side effects are composed through the `Run` monad (algebraic effects) rather than rigid monad transformer stacks, keeping effect definitions explicit, isolated, and straightforward to interpret.
-- **Polymorphic variants for exceptions:** business errors are modeled with `Variant` instead of generic `Error` values or unchecked throws. The compiler tracks every exception a function can yield and enforces exhaustive handling at every call site.
-- **Zero-cost abstractions (`Newtype`) & phantom types:** pervasive use of `Newtype` and phantom types enforces strict domain invariants (such as tracking business states without extra runtime fields) while compiling down to raw native target primitives (JavaScript primitives, Go scalars/strings, Rust values, etc.) for maximum speed and frictionless FFI/JSON interop with zero runtime overhead.
+- **Custom prelude ([`Proem`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Proem.purs)) & symbolic functions:** replaces verbose combinators with math, Greek, and Latin-inspired symbols for compact, visual data pipelines (`compose` becomes `◁`, `const` becomes `κ`, `pure` becomes `η`), typed effortlessly via VS Code snippets that expand standard names automatically.
+- **Type-level programming (`RowList`):** leans on `RowList` and zero-cost coercion to eliminate repetitive boilerplate, from automated PostgreSQL index generation to compile-time event payload validation.
+- **Extensible effects with `Run`:** composes side effects through the `Run` monad (algebraic effects) instead of rigid monad transformer stacks, keeping effects explicit, isolated, and easy to interpret.
+- **Polymorphic variants for exceptions:** models business errors with `Variant` rather than generic `Error` types or unchecked throws, giving compile-time exhaustiveness guarantees at every call site.
+- **Zero-cost abstractions (`Newtype`) & phantom types:** uses `Newtype` and phantom types pervasively to enforce domain invariants (such as tracking business states without runtime fields) while compiling down to raw native target primitives (JavaScript primitives, Go scalars/strings, Rust values, etc.) for maximum performance and seamless FFI/JSON interop.
 
 ### Domain engines and API
 
-- **Type-driven, homegrown full-text search:** built entirely on PostgreSQL (no Elasticsearch). It natively handles typos (trigrams), accents, casing, and joined words, with Postgres `A`/`B`/`C`/`D` weight classes for high relevance. Type-level metadata (such as `FullTextSearchable` newtypes) drives the projection engine to automatically generate and maintain `tsvector` indexes and weights without manual SQL migrations.
-- **Robust type refinement & sanitization (DTO-free):** every base domain type (such as `Email`) is refined and encapsulates its own sanitization rules, and the same principle applies structurally to Command Fields. Combining type-level and field-level sanitization lets the system tolerate, clean, and normalize messy external inputs (like inconsistent JSON payloads) right at the edge, eliminating a separate DTO layer as long as API versions do not start piling up.
-- **Custom typed GQL-like API engine:** a homegrown, strictly typed API engine inspired by GraphQL that goes further on business precision, explicitly encoding in the type system the exact *reason* why a field was "nullified" (for instance unauthorized vs. not found) for bulletproof frontend consumption.
+- **Type-driven, homegrown full-text search:** powered solely by PostgreSQL (no Elasticsearch). It natively handles typos (trigrams), accents, casing, joined words, and Postgres `A`/`B`/`C`/`D` weight classes. Type-level metadata (`FullTextSearchable` newtypes) lets the projection engine generate and maintain `tsvector` indexes and weights automatically without manual SQL migrations.
+- **Robust type refinement & sanitization (DTO-free):** every base domain type (such as `Email`) is strictly refined and encapsulates its own sanitization rules, and the same pattern applies structurally to Command Fields. Cleaning and normalizing messy external inputs (like inconsistent JSON payloads) at the edge eliminates a separate DTO layer as long as API versions do not start piling up.
+- **Custom typed GQL-like API engine:** a homegrown, strictly typed API engine inspired by GraphQL that explicitly encodes in the type system the exact *reason* a field was "nullified" (for example unauthorized vs. not found), ensuring bulletproof frontend consumption.
 
 ### Frontend styling
 
-- **Type-safe CSS-in-PS DSL:** avoids brittle string-based CSS classes by coupling styling tightly to components through custom symbolic combinators (such as `:|>` and `|*¨`), guaranteeing that DOM structure and styles never drift apart. *(Much of the frontend is currently "speed first" and still messy; for a clean example with a natural SASS-like tree structure, see [`src/Inter/Ui/Router/Menu/Core/Items/Item/Style/Style.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Inter/Ui/Router/Menu/Core/Items/Item/Style/Style.purs).)*
+- **Type-safe CSS-in-PS DSL:** couples styling directly to components through custom symbolic combinators (such as `:|>` and `|*¨`), removing brittle string-based CSS classes so DOM structure and styling logic never drift apart. *(Much of the frontend is still "speed first" and messy; for a clean example with a natural SASS-like tree structure, see [`src/Inter/Ui/Router/Menu/Core/Items/Item/Style/Style.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Inter/Ui/Router/Menu/Core/Items/Item/Style/Style.purs).)*
 
 ---
 
 ## Event sourcing architecture (PostgreSQL native)
 
-`b8x` runs on an optimized, PostgreSQL-native event sourcing architecture (implemented in [`EventStore.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/EventStore/Postgres/EventStore.purs) and [`Projector.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/Projection/Projector.purs)) built for FAANG-level scale and high concurrency, powered by a lock-free, mathematically proven **Context Collision Observer (CCO)**.
+`b8x` runs on an optimized, PostgreSQL-native event sourcing architecture (implemented in [`EventStore.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/EventStore/Postgres/EventStore.purs) and [`Projector.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/Projection/Projector.purs)) designed for FAANG-level scale and high concurrency, powered by a lock-free, mathematically proven **Context Collision Observer (CCO)**.
 
-The core principle is to decouple physical infrastructure limits from business logic, preserving a clean developer experience alongside strict ACID guarantees.
+Its guiding goal is to decouple physical infrastructure limits from business logic while preserving both strict ACID guarantees and a smooth developer experience.
+
+```text
+Write path:  Command -> Sieve + Intent Registry (store-lock, UNLOGGED) -> Atomic OCC + CCO CTE -> store (events)
+Read path:   store (events) -> TxID Ratchet (pg_snapshot_xmin) + Gap Detector -> Projections -> edge (read models)
+```
 
 ### 1. The lock-free CCO (write side)
 
-To prevent the Write Skew anomaly under high load, overlaps are evaluated contextually so strictly independent contexts (for example "Alice" vs. "Bob") execute in pure parallel:
+To prevent the Write Skew anomaly under high load, overlaps are evaluated contextually so strictly independent contexts (such as "Alice" vs. "Bob") execute in pure parallel:
 
-- **The Intent Registry (`UNLOGGED`):** before appending, a transaction registers its append "intent" (a `JSONPath` filter describing the context it depends on, plus the incoming events) in a tiny ephemeral in-memory `UNLOGGED` table (`cco.append_intents`). By Little's Law, this registry stays tiny (~30 rows even at 15,000 reqs/sec), making native C-level sequential scans instantaneous.
-- **Bidirectional check & Enriched Atomic CTE:** collision detection is pushed directly into the final `INSERT` (the OCC statement). Postgres takes an atomic snapshot and checks two conditions simultaneously:
+- **The Intent Registry (`UNLOGGED`):** before appending, a transaction registers its append "intent" (a `JSONPath` filter representing the context it depends on, plus incoming events) in a tiny ephemeral in-memory `UNLOGGED` table (`cco.append_intents`). By Little's Law, the table stays tiny (~30 rows even at 15,000 reqs/sec), keeping native C-level sequential scans instantaneous.
+- **Bidirectional check & Enriched Atomic CTE:** collision detection is pushed directly into the final OCC `INSERT`. Postgres takes an atomic snapshot and verifies two conditions at once:
   1. **Sequence check:** is the expected version still valid?
-  2. **Bidirectional CCO check:** do my events trigger someone else's registered `JSONPath` filter, OR do their incoming events trigger mine?
-  If an overlap occurs, the `INSERT` safely returns `0` rows; the application rolls back cleanly, re-fetches the latest state, and retries.
-- **The Sieve (DDoS protection):** under heavy contention on a *single* context (such as a "Flash Sale"), active collisions are counted in the registry before opening an application transaction. Once the limit is hit, requests fail fast natively, shielding the main database pool from connection exhaustion.
-- **Zombie Garbage Collection:** to keep crashed servers from stranding "zombie" intents in the registry, each intent holds a session-level heartbeat lock (`pg_advisory_lock`). On a collision, a new transaction probes the heartbeat (`pg_try_advisory_lock`) and silently clears dead zombies.
+  2. **Bidirectional CCO check:** do my events trigger someone else's registered `JSONPath` filter, or do their incoming events trigger mine?
+
+  On any overlap, the `INSERT` safely returns `0` rows; the application rolls back cleanly, re-fetches the latest state, and retries.
+- **The Sieve (DDoS protection):** under heavy contention on a *single* context (such as a "Flash Sale"), active collisions are counted in the registry before opening an application transaction. Once the threshold is reached, requests fail fast natively, protecting the main database pool from connection exhaustion.
+- **Zombie Garbage Collection:** each intent holds a session-level heartbeat lock (`pg_advisory_lock`) so crashed servers never strand "zombie" intents. On collision, the incoming transaction probes `pg_try_advisory_lock` and silently clears dead zombies.
 
 ### 2. Mega-OCC (optimistic batching)
 
-Even with lock-free CCO eliminating heavy locking, 10,000 parallel commands still imply 30,000 network roundtrips. Designed and proven in the companion concurrency POC as the architecture's scale-out batching layer for extreme write bursts, optimistic batching (**Mega-OCC**) breaks through physical TCP and context-switching ceilings:
+Even with lock-free CCO eliminating heavy locking, 10,000 parallel commands still generate 30,000 network roundtrips. Designed and proven in the companion concurrency POC as the architecture's scale-out batching layer for extreme write bursts, optimistic batching (**Mega-OCC**) pushes past physical TCP and context-switching ceilings:
 
-- **The Mega-Intent:** an application-level buffer groups up to **100** requests, merges their contexts dynamically via the `JSONPath` `||` operator, and registers one mega-intent in the registry.
-- **The Batched Lock-Free Insert:** a single JSON payload carrying all 100 expected states is sent to Postgres. The enriched CTE unpacks it, validates all 100 expected versions, and evaluates the mega-intent bidirectionally in a single pass. If everything holds, one `INSERT` writes all 100 events at once.
-- **Atomized Fallback:** if even one context in the batch collides, Mega-OCC rolls back immediately and falls back gracefully to sequential atomized execution for that batch to isolate the conflicting transaction.
+- **The Mega-Intent:** an application buffer groups up to **100** requests, combines their contexts via the `JSONPath` `||` operator, and registers one mega-intent in the registry.
+- **The Batched Lock-Free Insert:** one JSON payload carrying all 100 expected states is sent to Postgres. The enriched CTE unpacks it, checks all 100 expected versions, and evaluates the mega-intent bidirectionally in one pass, writing all 100 events in a single `INSERT` when clear.
+- **Atomized Fallback:** if even one context in the batch collides, Mega-OCC rolls back immediately and falls back to sequential atomized execution for that batch to isolate the conflicting transaction.
 
-This compresses thousands of network roundtrips and database transactions into a fraction of the cost, comfortably reaching tens of thousands of events per second on a single instance.
+This compresses thousands of network roundtrips and transactions into a fraction of the cost, comfortably achieving tens of thousands of events per second on a single instance.
 
 ### 3. TxID ratchet and gap detector (read side)
 
-Because events are appended asynchronously with a `BIGSERIAL` primary key, sequence numbers can commit slightly out of order due to OS thread preemption or network jitter:
+Because events are inserted asynchronously with a `BIGSERIAL` primary key, sequence numbers can commit slightly out of order due to OS thread preemption or network jitter:
 
-- **The Ratchet (`pg_snapshot_xmin`):** to guarantee strict, gapless consumption, Projections (global subscribers) filter the stream using PostgreSQL's native transaction visibility horizon. The consumer refuses to advance past a "newer" event while an "older" transaction is still in flight, silently handling 99% of out-of-order commits.
-- **The Gap Detector:** for the rare remaining cases, the Gap Detector spots any non-contiguous sequence jump, pauses the cursor, and waits briefly for the missing transaction to commit or roll back.
-- **Physical isolation:** for the Ratchet to work safely, read models **must** be written to a separate database instance (`edge`) so a slow projection write can never freeze the `xmin` horizon of the primary event store (`store`).
+- **The Ratchet (`pg_snapshot_xmin`):** to guarantee strict, gapless consumption, Projections (global subscribers) filter the event stream through PostgreSQL's native transaction visibility horizon. The cursor refuses to advance past a "newer" event while an "older" transaction is still active, silently handling 99% of out-of-order commits.
+- **The Gap Detector:** for the rare remaining cases, the Gap Detector catches any non-contiguous sequence jump, pauses the cursor, and waits briefly for the missing transaction to commit or roll back.
+- **Physical isolation:** for the Ratchet to remain safe, read models **must** live on a separate database instance (`edge`) so a slow projection write never freezes the `xmin` horizon of the primary event store (`store`).
 
 ### 4. Connection multiplexing (two-pool architecture)
 
-Database connections are strictly multiplexed through **PgBouncer** (acting as a latency multiplier) to avoid CPU context-switching bottlenecks:
+Database connections are strictly multiplexed through **PgBouncer** (acting as a latency multiplier) across three dedicated targets (`store`, `store-lock`, and `edge`) to avoid CPU context-switching bottlenecks.
 
 <details>
 <summary>PgBouncer pool topology (<code>store</code>, <code>store-lock</code>, <code>edge</code>)</summary>
@@ -230,29 +238,29 @@ Database connections are strictly multiplexed through **PgBouncer** (acting as a
 
 </details>
 
-Because `lock_pool` caps connections tightly (for example at 100), it acts as an application-level rate limiter: at most 100 workers touch the database concurrently while thousands of others wait cheaply in memory without hitting the OS network stack or Postgres. The Sieve then ensures only a tiny fraction of those workers proceed to open a heavy transaction on `tx_pool`.
+Because `lock_pool` caps connections tightly (for example at 100), it doubles as an application-level rate limiter: at most 100 workers touch the database concurrently while thousands of others wait cheaply in memory without hitting the OS network stack or Postgres. The Sieve then ensures only a tiny fraction open heavy transactions on `tx_pool`.
 
 ### 5. Why SQL polling beats logical decoding
 
-**Logical decoding** (streaming directly from the WAL via Replication Slots) looks appealing on paper (zero lag, zero stutters, strict ordering), but breaks down for wide fan-out architectures where dozens of independent microservices connect directly to Postgres:
+**Logical decoding** (streaming directly from the WAL via Replication Slots) looks attractive on paper (zero lag, zero stutters, strict ordering), but breaks down for wide fan-out architectures where dozens of independent microservices connect directly to Postgres:
 
 - **Hard slot limits:** every consumer needs a dedicated physical replication slot (PostgreSQL defaults to `max_replication_slots=10`).
-- **The WAL ticking time bomb:** a replication slot forbids Postgres from pruning Write-Ahead Logs until the consumer acknowledges them. One crashed or disconnected microservice leaves an orphaned slot that forces Postgres to stockpile WAL files indefinitely until disk exhaustion takes the database down.
+- **The WAL ticking time bomb:** a replication slot prevents Postgres from pruning Write-Ahead Logs until acknowledged. A single crashed or disconnected microservice leaves an orphaned slot that stockpiles WAL files indefinitely until disk exhaustion crashes the database.
 
-Sticking to **Ratchet XMIN (SQL polling)** delivers near real-time delivery safely, with limitless, risk-free fan-out directly from Postgres and zero external brokers like Kafka.
+Sticking to **Ratchet XMIN (SQL polling)** achieves near real-time consumption safely, enabling limitless, risk-free fan-out directly from Postgres without external brokers like Kafka.
 
-> Full proof and benchmark details live in the dedicated POC repository: [`ccc-postgres-concurrency-proof` (`feat/cco` branch)](https://github.com/0x000000000000000000001/ccc-postgres-concurrency-proof/tree/feat/cco), alongside the [original architectural discussion](https://github.com/ricofritzsche/ccc-postgres-concurrency-proof/issues/1).
+> Full proof and benchmark details live in the companion POC repository: [`ccc-postgres-concurrency-proof` (`feat/cco` branch)](https://github.com/0x000000000000000000001/ccc-postgres-concurrency-proof/tree/feat/cco), alongside the [original architectural discussion](https://github.com/ricofritzsche/ccc-postgres-concurrency-proof/issues/1).
 
 ---
 
 ## Current status
 
-This codebase is **under active development**:
+`b8x` runs in production on [books.actualitte.com](https://books.actualitte.com) while continuing to evolve:
 
-- **Backend:** structurally mature. The closer you get to `Core`, the more battle-tested and refined the code is. A few peripheral corners (such as parts of Auth) are still being polished; in particular, the `MagicLink` code inside `Feat/Membership` was written "speed first" and is currently messy, awaiting cleanup.
-- **Frontend:** functional, with several "speed first" areas that remain visually unpolished. A major UI cleanup is planned soon.
-- **A transparent note on "messy" code:** practically everything that still feels rough or unpolished in this repository (most of the frontend, the Auth/Membership backend, and similar areas) has a **higher AI generation ratio**, written quickly to reach a working state and awaiting thorough human refactoring.
-- **Expect quirks:** you may occasionally encounter infinite loading (for example during background data remigration) or minor oddities while legacy data continues transitioning to the event-sourced architecture.
+- **Backend:** structurally mature. The closer you get to `Core`, the more battle-tested and refined the code is. A few peripheral corners (such as parts of Auth) are still being polished; in particular, the `MagicLink` code inside `Feat/Membership` was written "speed first" and awaits proper cleanup.
+- **Frontend:** functional, with several "speed first" sections that remain visually unpolished. A major UI cleanup is planned soon.
+- **Transparent note on "messy" code:** practically everything still rough or unpolished in this repository (most of the frontend, the Auth/Membership backend, and similar corners) has a **higher AI generation ratio**, written quickly to reach a working state and awaiting thorough human refactoring.
+- **Expect occasional quirks:** you may still run into brief infinite loading (for example during background data remigration) or minor oddities as legacy data finishes transitioning to the event-sourced model.
 
 ---
 
