@@ -1,0 +1,8 @@
+{
+    "name": "0x000000000000000000001/b8x-octo-php",
+    "description": "Minimal Composer dependencies for b8x @PHP octopurs workers",
+    "require": {
+        "paragonie/paseto": "^3.5"
+    }
+}
+

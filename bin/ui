@@ -1,0 +1,8 @@
+#!/bin/bash
+
+echo "Starting Vite development server..."
+if [ -f "run/bak/js/node_modules/.bin/vite" ]; then
+    run/bak/js/node_modules/.bin/vite -c run/bak/js/vite.config.js
+else
+    npx vite -c run/bak/js/vite.config.js
+fi

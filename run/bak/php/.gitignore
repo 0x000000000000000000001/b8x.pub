@@ -1,0 +1,5 @@
+output/
+output.bak/
+vendor/
+octo/vendor/
+.spago/

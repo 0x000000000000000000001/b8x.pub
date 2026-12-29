@@ -1,6 +1,6 @@
 # Octopurs polyglot configuration for b8x.
-# Starts 100% JS (zero IPC, zero extra workers) while keeping Go/Rust/PHP manifests
-# pre-wired so any module can later offload calls via `call @Rust` / `call @Go` / `call @PHP`.
+# Node.js orchestrates HTTP/I/O while offloading targeted calls to @Go (HTML excerpts),
+# @Rust (HTTP ETag xxhash64), and @PHP (PASETO v3.local auth). Browser UI stays pure JS.
 
 target = "js"
 js_mode = "modular"

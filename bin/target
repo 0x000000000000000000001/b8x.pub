@@ -1,34 +1,39 @@
 #!/usr/bin/env bash
 
-TARGET=$1
+ROOT_DIR=${ROOT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)} && export ROOT_DIR
 
-if [[ "$TARGET" != "js" && "$TARGET" != "php" ]]; then
-  echo "Usage: bin/target [js|php]"
-  exit 1
-fi
+ensure_unified_spago_links() {
+  cd "$ROOT_DIR" || exit 1
+  if [[ "$(readlink spago.yaml 2>/dev/null || true)" == "run/bak/js/spago.js.yaml" \
+     && "$(readlink .spago 2>/dev/null || true)" == "run/bak/js/.spago" \
+     && "$(readlink output 2>/dev/null || true)" == "run/bak/js/output" ]]; then
+    return 0
+  fi
+  rm -rf output .spago spago.yaml spago.lock composer.json composer.lock vendor
+  mkdir -p run/bak/js/output run/bak/js/.spago
+  ln -s run/bak/js/output output
+  ln -s run/bak/js/.spago .spago
+  ln -s run/bak/js/spago.js.yaml spago.yaml
+  touch run/bak/js/spago.lock
+  ln -s run/bak/js/spago.lock spago.lock
+}
 
-echo "Swapping target to $TARGET..."
+TARGET="${1:-}"
 
-cd "$(dirname "$0")/.."
-
-rm -rf output .spago spago.yaml spago.lock composer.json composer.lock vendor
-
-mkdir -p "run/bak/$TARGET/output"
-mkdir -p "run/bak/$TARGET/.spago"
-
-ln -s "run/bak/$TARGET/output" output
-ln -s "run/bak/$TARGET/.spago" .spago
-ln -s "run/bak/$TARGET/spago.$TARGET.yaml" spago.yaml
-touch "run/bak/$TARGET/spago.lock"
-ln -s "run/bak/$TARGET/spago.lock" spago.lock
-
-echo "TARGET=$TARGET" > env/dev/target.env
-
-echo "Target is now $TARGET"
-
-if ! docker ps --format '{{.Names}}' | grep -q "api"; then
-  echo "No API container found, skipping docker restart."
-else
-  echo "Restarting API containers to apply changes..."
-  ./bin/docker/up/up -g api
-fi
+case "$TARGET" in
+  auto|js|go|rust|php|python|erlang)
+    ensure_unified_spago_links
+    mkdir -p "$ROOT_DIR/env/dev"
+    if [[ "$TARGET" == "auto" ]]; then
+      printf 'TARGET=auto\n' > "$ROOT_DIR/env/dev/target.env"
+      echo "Octopurs target set to auto (polyglot @Target annotations)."
+    else
+      printf 'TARGET=auto\nOCTO_SINGLE_TARGET=%s\n' "$TARGET" > "$ROOT_DIR/env/dev/target.env"
+      echo "Octopurs default --single-target set to $TARGET (override anytime with -t <lang>)."
+    fi
+    ;;
+  *)
+    echo "Usage: bin/target <auto|js|go|rust|php|python|erlang>" >&2
+    exit 1
+    ;;
+esac

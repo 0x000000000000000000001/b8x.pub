@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+
+ROOT_DIR=${ROOT_DIR:-$(cd "$(dirname ${BASH_SOURCE[0]})/.." && pwd)} && export ROOT_DIR
+
+usage()
+{
+  cat << USAGE >&2
+Description:
+  Generate JavaScript config from env/_shared, env/<ENV> and the current environment
+
+Usage:
+  ${ALIASING_CMD_NAME:-${0##*/}}
+USAGE
+  exit 1
+}
+
+main () {
+    node "$ROOT_DIR/bin/_lib/conf.mjs"
+}
+
+# process arguments
+while [[ $# -gt 0 ]]
+do
+  case "$1" in
+    -h | --help)
+    usage
+    ;;
+    *)
+    shift
+    ;;
+  esac
+done
+
+main

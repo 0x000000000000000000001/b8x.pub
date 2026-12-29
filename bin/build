@@ -1,109 +1,185 @@
 #!/usr/bin/env bash
 
-ROOT_DIR=${ROOT_DIR:-$(cd "$(dirname ${BASH_SOURCE[0]})/.." && pwd)} && export ROOT_DIR
-. $ROOT_DIR/bin/_shared
+ROOT_DIR=${ROOT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)} && export ROOT_DIR
+. "$ROOT_DIR/bin/_lib/shared.sh"
+. "$ROOT_DIR/bin/_lib/octopurs.sh"
 
 usage()
 {
   cat << USAGE >&2
 Description:
-  Build
+  Build the application with octopurs
 
 Usage:
-  ${ALIASING_CMD_NAME:-$CMD_NAME}
+  ${ALIASING_CMD_NAME:-$CMD_NAME} [OPTIONS]
 
 Alias(es):
   ${ALIASED_CMD_NAME:-b}
 
 Options:
-  -b | --bundle                         Bundle PHP files?
-  -c | --compiler-too                   Build the compiler first
-  -w | --watch                          Watch mode
+  -c | --clean                          Rebuild octopurs compiler (if sibling checkout exists) and wipe .octopurs
+  -d | --dev                            Use fast development profile
+  -m | --main <Module>                  Build a single entrypoint with DCE
+  -t | --single-target <Lang>           Mode: auto (follow @Target) or force one target (js|go|rust|php|python|erlang)
+  -w | --watch                          Watch mode (octopurs dev)
+
+Environment:
+  OCTOPURS_BIN                          Override the octopurs executable path (default: ../octopurs/bin/octopurs or PATH)
+  OCTO_SINGLE_TARGET                    Same as --single-target (auto|js|go|rust|php|python|erlang)
 USAGE
   exit 1
 }
 
-main () {
-    old_wd=$(pwd)
-
-    dir=$(dirname "$0")/..
-    cd "$dir"
-
-    # Fix for broken symlinks in CI/CD before Spago runs
-    if [ -L .spago ]; then mkdir -p "$(readlink .spago)"; fi
-    if [ -L output ]; then mkdir -p "$(readlink output)"; fi
-
-    if [[ "$COMPILER_TOO" == '1' ]]; then
-      echo "Building compiler..."
-      (cd "$dir/../phpurs/phpurs" && npm run build) || exit 1
-      rm -rf run/bak/php/output/*
-      rm -rf run/bak/php/.spago/*
-      echo ""
-    fi
-
-    cmd="spago build"
-
-    if [[ "$WATCH" == '1' ]]; then
-      cmd="$cmd --watch"
-    fi
-    
-    if [[ "$BUNDLE" == '1' ]]; then
-      is_php=0
-      if [[ -d "$ROOT_DIR/run/bak/php/vendor" ]]; then
-        is_php=1
-      fi
-
-      if [[ "$is_php" == '1' ]]; then
-        cmd="$cmd --backend-args \"--bundle\" --backend-args \"--autoload-path\" --backend-args \"run/bak/php/vendor/autoload.php\""
-      else
-        cmd="$cmd --backend-args \"--bundle\""
-      fi
-    fi
-    
-    eval $cmd
-
-    if [[ "$WATCH" != '1' ]]; then
-      echo "Generating sourcemaps..."
-      # Generate sourcemaps after build completes, directly via the compiler (purs)
-      purs compile 'output/*/*.purs' --codegen sourcemaps 2>/dev/null
-    fi
-
-    echo "Interpolating the config..."
-    (child_bin "conf" || true) &>/dev/null
-
-    echo ''
-    echo "Done!"
-
-    cd "$old_wd"
+file_sha256() {
+  local target_file="$1"
+  [[ -f "$target_file" ]] || return 1
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$target_file" | awk '{print $1}'
+  elif command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$target_file" | awk '{print $1}'
+  else
+    return 1
+  fi
 }
 
-# process arguments
-while [[ $# -gt 0 ]]
-do
+ensure_spago_fetched() {
+  [[ -f "$ROOT_DIR/spago.lock" ]] || return 0
+  local js_spago_dir="$ROOT_DIR/run/bak/js/.spago"
+  local js_lock_stamp="$js_spago_dir/.spago-lock.sha256"
+  local js_lock_fp="" need_spago_fetch=0
+  if [[ ! -d "$js_spago_dir/p" || -z "$(ls -A "$js_spago_dir/p" 2>/dev/null)" ]]; then
+    need_spago_fetch=1
+  elif js_lock_fp=$(file_sha256 "$ROOT_DIR/spago.lock"); then
+    if [[ ! -f "$js_lock_stamp" ]] || ! grep -Fxq "$js_lock_fp" "$js_lock_stamp"; then
+      need_spago_fetch=1
+    fi
+  fi
+  if [[ "$need_spago_fetch" == '1' ]]; then
+    spago fetch || return $?
+    [[ -z "$js_lock_fp" ]] && js_lock_fp=$(file_sha256 "$ROOT_DIR/spago.lock" || true)
+    if [[ -n "$js_lock_fp" ]]; then
+      mkdir -p "$js_spago_dir"
+      printf '%s\n' "$js_lock_fp" > "$js_lock_stamp"
+    fi
+  fi
+}
+
+main () {
+  local old_wd
+  old_wd=$(pwd)
+  cd "$ROOT_DIR" || exit 1
+
+  if [[ ! -f "$ROOT_DIR/octopurs.toml" ]]; then
+    echo "octopurs.toml not found in $ROOT_DIR" >&2
+    cd "$old_wd"
+    return 1
+  fi
+
+  # Ensure symlink targets exist in CI/CD before compiling
+  [[ -L .spago ]] && mkdir -p "$(readlink .spago)"
+  [[ -L output ]] && mkdir -p "$(readlink output)"
+  # Clean stale dangling symlinks inside .spago (e.g. legacy .spago/.spago -> run/bak/js/.spago)
+  # that cause purust's filesystem walker to fail with ENOENT.
+  if [[ -d "$ROOT_DIR/run/bak/js/.spago" ]]; then
+    find "$ROOT_DIR/run/bak/js/.spago" -maxdepth 2 -type l ! -exec test -e {} \; -delete 2>/dev/null || true
+  fi
+
+  [[ "$DEV_PROFILE" == '1' ]] && echo "[b8x] Build mode: DEV (--dev)."
+
+  if [[ "$CLEAN" == '1' ]]; then
+    if [[ -d "$ROOT_DIR/../octopurs" ]]; then
+      echo "Building octopurs compiler..."
+      (cd "$ROOT_DIR/../octopurs" && make build) || { cd "$old_wd"; return 1; }
+    fi
+    rm -rf "$ROOT_DIR/.octopurs"
+    echo ""
+  fi
+
+  ensure_spago_fetched || { local rc=$?; cd "$old_wd"; return "$rc"; }
+
+  local octopurs_bin
+  octopurs_bin="$(resolve_octopurs_bin)" || { local rc=$?; cd "$old_wd"; return "$rc"; }
+  echo "[b8x] Octopurs compiler: $octopurs_bin"
+
+  if [[ "$WATCH" == '1' ]]; then
+    local watch_entry
+    watch_entry="$(octopurs_entry_for_module "${MAIN_MODULE:-api}" 2>/dev/null || echo "api")"
+    local octo_args=(dev "$ROOT_DIR" --entry "$watch_entry")
+    [[ -n "$SINGLE_TARGET" ]] && octo_args+=(--single-target "$SINGLE_TARGET")
+    "$octopurs_bin" "${octo_args[@]}" || { local rc=$?; cd "$old_wd"; return "$rc"; }
+  else
+    local profile_flag="--release"
+    [[ "$DEV_PROFILE" == '1' ]] && profile_flag="--dev"
+    local st_args=()
+    [[ -n "$SINGLE_TARGET" ]] && st_args+=(--single-target "$SINGLE_TARGET")
+
+    if [[ -n "$MAIN_MODULE" ]]; then
+      local entry_name=""
+      if entry_name="$(octopurs_entry_for_module "$MAIN_MODULE" 2>/dev/null)"; then
+        "$octopurs_bin" build "$ROOT_DIR" "$profile_flag" --entry "$entry_name" "${st_args[@]}" || { local rc=$?; cd "$old_wd"; return "$rc"; }
+      else
+        "$octopurs_bin" build "$ROOT_DIR" "$profile_flag" --main "$MAIN_MODULE" "${st_args[@]}" || { local rc=$?; cd "$old_wd"; return "$rc"; }
+      fi
+    elif octopurs_is_native_single_target "$SINGLE_TARGET"; then
+      # Non-JS single-target skips browser-only `ui` entry (Web.DOM / Halogen)
+      local entry_name
+      for entry_name in api worker projection ping logic codegen tmp test; do
+        "$octopurs_bin" build "$ROOT_DIR" "$profile_flag" --entry "$entry_name" "${st_args[@]}" || { local rc=$?; cd "$old_wd"; return "$rc"; }
+      done
+    else
+      "$octopurs_bin" build "$ROOT_DIR" "$profile_flag" --all-entries "${st_args[@]}" || { local rc=$?; cd "$old_wd"; return "$rc"; }
+    fi
+  fi
+
+  if ! octopurs_is_native_single_target "$SINGLE_TARGET"; then
+    echo "Interpolating the config..."
+    child_bin "conf" || { local rc=$?; cd "$old_wd"; return "$rc"; }
+  fi
+
+  echo ''
+  echo "Done!"
+  cd "$old_wd"
+}
+
+DEV_PROFILE=0
+MAIN_MODULE=""
+SINGLE_TARGET="$(octopurs_default_single_target)"
+while [[ $# -gt 0 ]]; do
   case "$1" in
-    -b | --bundle)
-    BUNDLE=1
-    shift
-    ;;
-    -w | --watch)
-    WATCH=1
-    shift
-    ;;
-    -c | --compiler-too)
-    COMPILER_TOO=1
-    shift
-    ;;
-    -h | --help)
-    usage
-    ;;
-    *)
-    shift
-    ;;
+    -w | --watch) WATCH=1; shift ;;
+    -d | --dev) DEV_PROFILE=1; shift ;;
+    -t | --single-target)
+      if [[ -z "${2:-}" || "$2" == -* ]]; then
+        echo "--single-target requires a target name (auto|js|go|rust|php|python|erlang)." >&2
+        exit 1
+      fi
+      SINGLE_TARGET="$2"
+      shift 2
+      ;;
+    --single-target=*) SINGLE_TARGET="${1#*=}"; shift ;;
+    -m | --main)
+      if [[ -z "${2:-}" || "$2" == -* ]]; then
+        echo "--main requires a module name." >&2
+        exit 1
+      fi
+      MAIN_MODULE="$2"
+      shift 2
+      ;;
+    --main=*)
+      MAIN_MODULE="${1#*=}"
+      if [[ -z "$MAIN_MODULE" ]]; then
+        echo "--main requires a module name." >&2
+        exit 1
+      fi
+      shift
+      ;;
+    -c | --clean) CLEAN=1; shift ;;
+    -h | --help) usage ;;
+    *) shift ;;
   esac
 done
 
-BUNDLE=${BUNDLE:-0}
 WATCH=${WATCH:-0}
-COMPILER_TOO=${COMPILER_TOO:-0}
+CLEAN=${CLEAN:-0}
 
 main

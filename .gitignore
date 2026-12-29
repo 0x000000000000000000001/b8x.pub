@@ -5,13 +5,17 @@
 /generated-docs/
 /.idea
 /node_modules/
-output/
-output.bak/
+# Generated backend outputs can hold interpolated environment values; never commit them.
+/.octopurs/
+/.octopurs.prev/
+output*/
+Config.InternalConfig/
 # Retained compiler output archives are local build artifacts.
 /run/bak/go/**/output-retained-*.tar.gz
 /.psa*
 /.psc-package/
 /.psc*
+/.purmeta/
 /.pulp-cache/
 /.purs*
 /.spago/
@@ -21,3 +25,5 @@ output.bak/
 /var
 /.version
 .psc-ide-port
+public/.vite
+/run/bak/go/.spago/

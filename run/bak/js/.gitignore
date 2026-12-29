@@ -1,0 +1,5 @@
+output/
+output.bak/
+dist/
+node_modules/
+.spago/

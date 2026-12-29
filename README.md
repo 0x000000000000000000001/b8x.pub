@@ -18,7 +18,7 @@ Everything is built with uncompromising safety in mind. **Types are explicit**, 
 
 This project is a showcase of interesting architectural patterns applied in a pure functional language:
 
-*   **100% PureScript (Isomorphic):** From the Node.js backend to the Frontend UI and background workers, (almost) everything is written in PureScript.
+*   **100% PureScript (Isomorphic & polyglot via [`octopurs`](https://github.com/0x000000000000000000001/octopurs)):** From the polyglot backend (Node.js orchestrator + Go, Rust, and PHP workers) to the Halogen browser UI and background workers, the entire application is written in one standard PureScript 0.15 codebase.
 *   **Hexagonal architecture (ports & adapters) / SOLID:** Implemented the FP way (quite powerful!), originally inspired by [this article](https://deque.blog/2017/07/06/hexagonal-architecture-a-less-declarative-free-monad/), but taken a step further thanks to the advent of modern, specialized libraries that improve the approach. Interfaces (Ports) are designed using Algebraic Effects and the Free Monad pattern. They are interpreted into actual side effects at the very last moment, exclusively in the `Inter` entrypoints (e.g., via specialized monads like `ApiM`).
     *   `src/Core`: The pure business logic, heavily isolated from the outside world.
     *   `src/Infra|Inter`: The adapters (UI, API, CLI, Workers).
@@ -51,17 +51,26 @@ The architecture isn't just about safety and type-level guarantees; it's also bu
 *   **Optimal capacity:** ~110 million reqs/day, translating to ~60 million users/day (or 1.6 billion users/month).
 *   **Pessimistic capacity (peak heavy traffic):** ~22 million reqs/day (~11 million users/day), scaling to ~648 million reqs/month (~324 million users/month).
 
-These metrics rival major national newspapers, yet the entire stack runs effortlessly on a minuscule, budget friendly server (**2 CPU cores, 8GB RAM**)—hardware less powerful than a standard laptop! 
+These metrics rival major national newspapers, yet the entire stack runs effortlessly on a minuscule, budget friendly server (**2 CPU cores, 8GB RAM**), hardware less powerful than a standard laptop! 
 
 This level of performance guarantees extreme financial predictability. Server upgrades won't be necessary for the foreseeable future, ensuring that the only growing cost will be image storage (a few extra cents per year).
 
 _Note: same story for backend API calls, with a factor going from 0.2 to 0.7, depending on the endpoint._
 
-## 🌐 Runtime agnostic in the real world
+## 🌐 Polyglot & runtime-agnostic in production (`octopurs`)
 
-To prove that this universal multi-runtime abstraction is not just theoretical, it has been successfully tested against the test suite of a real-world project (`b8x`). 
+This codebase is no longer just swapping one backend for another in tests: **[books.actualitte.com](https://books.actualitte.com) runs live in production on [`octopurs`](https://github.com/0x000000000000000000001/octopurs)**, compiling **one PureScript codebase** (1,858 app modules, 2,711 total with dependencies) into **4 active runtimes working together** inside the API container (all running on that same 2 vCPU / 8 GB RAM server):
 
-As demonstrated below, you can seamlessly switch from the Node.js backend to the PHP backend (thanks to [`phpurs`](https://github.com/0x000000000000000000001/phpurs)), or even to a natively compiled Go backend (thanks to [`gopurs`](https://github.com/0x000000000000000000001/gopurs)). After swapping the backend target, the entire test suite runs without requiring a single change to the PureScript application code. Even better, there is absolutely no need for complex setups: PHP runs with its own native event loop and HTTP server (no PHP-FPM needed), and the Go backend compiles into a single, ultra-lightweight native binary that starts instantly.
+*   **Node.js (`purjs`)** orchestrates the API, HTTP/I/O, PostgreSQL, RabbitMQ, and workers ([`octopurs.toml`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/octopurs.toml)).
+*   **Go (`gopurs`, `callAff @Go`)** handles HTML excerpt truncation and DOM tag healing ([`Infra.Excerpt.Go.Excerpt`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/Excerpt/Go/Excerpt.purs) + [`Native.go`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Core/Mod/Article/Content/Excerpt/Native.go)), removing `jsdom` from server boot (~0.05 ms warm Unix socket roundtrip, 5.3 MB worker binary).
+*   **Rust (`purust`, `callAff @Rust`)** computes HTTP ETag `xxhash64` digests ([`Infra.Hash.Rust.Hash`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/Hash/Rust/Hash.purs) + [`Native.rs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/Hash/Rust/Native.rs)), compiling into a 1.0 MB worker binary (~0.06 ms warm UDS).
+*   **PHP (`phpurs`, `callAff @PHP`)** encrypts and verifies PASETO v3.local session tokens using `ParagonIE\Paseto` ([`Util.Crypto.Paseto.Paseto`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Util/Crypto/Paseto/Paseto.purs) + [`Native.php`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Util/Crypto/Paseto/Native.php)), ~0.09 ms warm UDS, 100% compatible with existing JS-issued session cookies.
+*   **Browser JS (Halogen)** compiles cleanly with `0` IPC endpoints and zero worker overhead.
+*   **Single-target mode on demand:** you can still force the entire codebase onto a single runtime (0 IPC, 0 workers) via [`bin/target`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/bin/target) or `bin/build -t <js|go|rust|php|python|erlang>`.
+
+### Single-runtime backend swapping (earlier demo)
+
+Before combining runtimes simultaneously with `octopurs`, the full `b8x` test suite was also validated by swapping the entire backend target from Node.js to PHP ([`phpurs`](https://github.com/0x000000000000000000001/phpurs)) or natively compiled Go ([`gopurs`](https://github.com/0x000000000000000000001/gopurs)) without changing a single line of PureScript application code. Even better, there is no need for complex setups: PHP runs with its own native event loop and HTTP server (no PHP-FPM needed), and the Go backend compiles into a single, ultra-lightweight native binary that starts instantly.
 
 Tests:
 

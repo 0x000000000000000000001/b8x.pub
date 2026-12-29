@@ -1,30 +1,32 @@
 #!/usr/bin/env bash
 
-ROOT_DIR=${ROOT_DIR:-$(cd "$(dirname ${BASH_SOURCE[0]})/.." && pwd)} && export ROOT_DIR
-. $ROOT_DIR/bin/_shared
+ROOT_DIR=${ROOT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)} && export ROOT_DIR
+. "$ROOT_DIR/bin/_lib/shared.sh"
+. "$ROOT_DIR/bin/_lib/octopurs.sh"
 
 usage()
 {
   cat << USAGE >&2
 Description:
-  Test
+  Run the test suite
 
 Usage:
-  ${ALIASING_CMD_NAME:-$CMD_NAME}
+  ${ALIASING_CMD_NAME:-$CMD_NAME} [OPTIONS] [-- TEST_ARGS...]
 
 Alias(es):
   ${ALIASED_CMD_NAME:-t}
 
 Options:
-  -b | --build               Build before?
-       --bundle              Bundle PHP files?
-  -c | --clean-dbs           Clean DBs?
+  -b | --build               Build the Test entry before running
+  -c | --clean-dbs           Drop temporary test databases on exit
+  -d | --dev                 Build Test in Dev profile before running
+  -t | --single-target <L>   Mode: auto (follow @Target) or force one target (js|go|rust|php|python|erlang)
 USAGE
   exit 1
 }
 
 cleanup_dbs() {
-  if [ $(indocker) != '1' ]; then
+  if [[ $(indocker) != '1' ]]; then
     echo "🧹 Cleaning up test databases..."
     DB_LIST=$(docker exec core-db-1 psql -U dev -d template1 -t -c "SELECT datname FROM pg_database WHERE datname LIKE 'store_test_%' OR datname LIKE 'edge_test_%';" 2>/dev/null)
     for DB in $DB_LIST; do
@@ -34,61 +36,69 @@ cleanup_dbs() {
 }
 
 main () {
-    if [ $CLEAN_DBS == '1' ]; then
-      trap cleanup_dbs EXIT INT TERM
-    fi
+  if [[ "$CLEAN_DBS" == '1' ]]; then
+    trap cleanup_dbs EXIT INT TERM
+  fi
 
-    old_wd=$(pwd)
+  local old_wd
+  old_wd=$(pwd)
+  cd "$ROOT_DIR" || exit 1
 
-    dir=$(dirname "$0")/..
-    cd "$dir"
+  if [[ "$BUILD" == '1' ]]; then
+    local build_args=(--main Test)
+    [[ "$DEV_PROFILE" == '1' ]] && build_args+=(--dev)
+    [[ -n "$SINGLE_TARGET" ]] && build_args+=(--single-target "$SINGLE_TARGET")
+    child_bin "build" "${build_args[@]}" || { local rc=$?; cd "$old_wd"; return "$rc"; }
+    BUILD=0
+  fi
 
-    if [ $BUILD == '1' ]; then
-      child_bin "build"
-    fi
+  echo "🧪 Running tests..."
+  echo
 
-    echo "🧪 Running tests..."
-    echo
+  local run_args=()
+  [[ "$DEV_PROFILE" == '1' ]] && run_args+=(--dev)
+  [[ -n "$SINGLE_TARGET" ]] && run_args+=(--single-target "$SINGLE_TARGET")
+  run_args+=(Test "${TEST_ARGS[@]}")
 
-    if [ $(indocker) == '1' ]; then
-      ./bin/run $( [ "$BUNDLE" == "1" ] && echo "--bundle" ) Test "${TEST_ARGS[@]}"
-    else
-      child_bin "docker/container/command/docker.container.command" -c api-cli -- "./bin/run $( [ "$BUNDLE" == "1" ] && echo "--bundle" ) Test ${TEST_ARGS[@]}"
-    fi
+  local exit_code
+  if [[ $(indocker) == '1' ]]; then
+    ./bin/run "${run_args[@]}"
     exit_code=$?
+  else
+    local run_command
+    printf -v run_command '%q ' ./bin/run "${run_args[@]}"
+    child_bin "docker/container/command/docker.container.command" -c api-cli -- "${run_command% }"
+    exit_code=$?
+  fi
 
-    cd "$old_wd"
-    exit $exit_code
+  cd "$old_wd"
+  exit "$exit_code"
 }
 
-# process arguments
-while [[ $# -gt 0 ]]
-do
+DEV_PROFILE=0
+SINGLE_TARGET="$(octopurs_default_single_target)"
+TEST_ARGS=()
+while [[ $# -gt 0 ]]; do
   case "$1" in
-    -b | --build)
-    BUILD=1
-    shift
-    ;;
-    -c | --clean-dbs)
-    CLEAN_DBS=1
-    shift
-    ;;
-    --bundle)
-    BUNDLE=1
-    shift
-    ;;
-    -h | --help)
-    usage
-    ;;
-    *)
-    TEST_ARGS+=("$1")
-    shift
-    ;;
+    -b | --build) BUILD=1; shift ;;
+    -c | --clean-dbs) CLEAN_DBS=1; shift ;;
+    -d | --dev) DEV_PROFILE=1; BUILD=1; shift ;;
+    -t | --single-target)
+      if [[ -z "${2:-}" || "$2" == -* ]]; then
+        echo "--single-target requires a target name (auto|js|go|rust|php|python|erlang)." >&2
+        exit 1
+      fi
+      SINGLE_TARGET="$2"
+      shift 2
+      ;;
+    --single-target=*) SINGLE_TARGET="${1#*=}"; shift ;;
+    -h | --help) usage ;;
+    --) shift; TEST_ARGS+=("$@"); break ;;
+    *) TEST_ARGS+=("$1"); shift ;;
   esac
 done
 
 BUILD=${BUILD:-0}
-BUNDLE=${BUNDLE:-0}
 CLEAN_DBS=${CLEAN_DBS:-0}
 
 main
