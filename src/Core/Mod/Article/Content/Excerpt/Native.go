@@ -1,4 +1,4 @@
-package Core_Mod_Article_Content_Excerpt_Excerpt
+package Core_Mod_Article_Content_Excerpt_Native
 
 import (
 	"strings"
@@ -112,15 +112,6 @@ func _TruncateInnerTextThenHealOuterHtml(limit int64, suffix string, htmlStr str
 	return out.String()
 }
 
-// ---------------------------------------------------------------------------
-// UTF-16 length & HTML tag-healing helpers (legacy JS Excerpt.js compatibility)
-//
-// Everything below exists so b8x can keep multiple FFI backends (.js, .go,
-// .php, .rs) side by side with exact JS UTF-16 code-unit length counting and
-// DOM truncation parity as a multi-target PureScript universality demo. That
-// is never a constraint in a real single-target Go project.
-// ---------------------------------------------------------------------------
-
 var voidHtmlTags = map[string]bool{
 	"area":   true,
 	"base":   true,
@@ -189,3 +180,4 @@ func parseTagName(tagBody string) (name string, isClose bool, isSelfClose bool) 
 	}
 	return strings.ToLower(s[:end]), isClose, isSelfClose
 }
+

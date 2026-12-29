@@ -2,22 +2,24 @@ module Core.Mod.Article.Content.Excerpt.Excerpt where
 
 import Proem
 
-import Core.Mod.Html.Html (unsafeFromString)
+import Core.Feat.Effect.Excerpt (EXCERPT, truncateHtml)
 import Core.Mod.Article.Content.Content (Content)
-import Data.Foldable (foldl)
-import Util.Type.Limit (Limit(..))
 import Core.Mod.Article.Content.Excerpt.CutStrategy (CutStrategy(..), Suffix(..), SuffixValue(..), defaultSuffixValue)
+import Core.Mod.Article.Content.Excerpt.Native (_truncateInnerTextThenHealOuterHtml)
+import Core.Mod.Html.Html (unsafeFromString)
+import Data.Foldable (foldl)
+import Data.Maybe (Maybe(..), fromMaybe)
 import Data.String (trim)
 import Data.String as String
 import Data.String.Pattern (Pattern(..))
 import Data.Tuple (Tuple(..))
-import Data.Maybe (Maybe(..), fromMaybe)
+import Run (Run)
+import Type.Row (type (+))
 import Util.Html.Clean.Clean (UntagOpt, TagList(..), removeComments, untag, untagAll)
 import Util.Html.Encode.Encode (decodeHtmlEntities)
-import Util.Type.String.ToString (toString)
+import Util.Type.Limit (Limit(..))
 import Util.Type.String.String (collapseSpaces, collapseSpacesWithAtLeastOneNewline)
-
-import Util.Html.Dom.Polyfill (unsafeWithDOMParserPolyfill)
+import Util.Type.String.ToString (toString)
 
 findSentenceEnd :: Int -> Int -> String -> Tuple Int Boolean
 findSentenceEnd minBound maxBound text =
@@ -39,36 +41,47 @@ findSentenceEnd minBound maxBound text =
     else
       Tuple maxBound true
 
+prepareExcerpt :: Content -> UntagOpt -> Maybe String -> CutStrategy -> { limit :: Int, suffix :: String, html :: String }
+prepareExcerpt content opts newlineReplacement strategy =
+  let
+    htmlStr = cleanHtml_ opts newlineReplacement (toString content)
+
+    Tuple limit isHardCut = case strategy of
+      Strict { limit: l } -> Tuple l true
+      OnSentenceEnd { min, max: m } ->
+        let
+          plainText = untagAll false htmlStr
+          decodedPlainText = decodeHtmlEntities plainText
+        in
+          findSentenceEnd min m decodedPlainText
+
+    suffix = case strategy of
+      Strict { suffix: s } -> s
+      OnSentenceEnd { suffix: s } -> s
+
+    resolveSuffixValue = case _ of
+      Default -> defaultSuffixValue
+      Custom s -> s
+
+    suffixStr = case suffix of
+      Always v -> resolveSuffixValue v
+      OnlyOnHardSentenceCut v -> if isHardCut then resolveSuffixValue v else ""
+      None -> ""
+  in
+    { limit, suffix: suffixStr, html: htmlStr }
+
 excerpt :: Content -> UntagOpt -> Maybe String -> CutStrategy -> Content
 excerpt content opts newlineReplacement strategy =
-  unsafeWithDOMParserPolyfill \_ ->
-    unsafeFromString $
-      let
-        htmlStr = cleanHtml_ opts newlineReplacement (toString content)
+  let
+    { limit, suffix, html } = prepareExcerpt content opts newlineReplacement strategy
+  in
+    unsafeFromString $ truncateInnerTextThenHealOuterHtml (Finite limit) suffix html
 
-        Tuple limit isHardCut = case strategy of
-          Strict { limit: l } -> Tuple l true
-          OnSentenceEnd { min, max: m } ->
-            let
-              plainText = untagAll false htmlStr
-              decodedPlainText = decodeHtmlEntities plainText
-            in
-              findSentenceEnd min m decodedPlainText
-
-        suffix = case strategy of
-          Strict { suffix: s } -> s
-          OnSentenceEnd { suffix: s } -> s
-
-        resolveSuffixValue = case _ of
-          Default -> defaultSuffixValue
-          Custom s -> s
-
-        suffixStr = case suffix of
-          Always v -> resolveSuffixValue v
-          OnlyOnHardSentenceCut v -> if isHardCut then resolveSuffixValue v else ""
-          None -> ""
-      in
-        truncateInnerTextThenHealOuterHtml (Finite limit) suffixStr htmlStr
+excerptM :: ∀ fx. Content -> UntagOpt -> Maybe String -> CutStrategy -> Run (EXCERPT + fx) Content
+excerptM content opts newlineReplacement strategy = do
+  let { limit, suffix, html } = prepareExcerpt content opts newlineReplacement strategy
+  truncated <- truncateInnerTextThenHealOuterHtmlM (Finite limit) suffix html
+  η (unsafeFromString truncated)
 
 defaultCutStrategy_ :: Int
 defaultCutStrategy_ = 300
@@ -102,7 +115,8 @@ cleanHtml opts newlineReplacement content =
 healHtml :: String -> String
 healHtml htmlStr = truncateInnerTextThenHealOuterHtml Infinite "" htmlStr
 
-foreign import _truncateInnerTextThenHealOuterHtml :: Int -> String -> String -> String
+healHtmlM :: ∀ fx. String -> Run (EXCERPT + fx) String
+healHtmlM htmlStr = truncateInnerTextThenHealOuterHtmlM Infinite "" htmlStr
 
 -- Truncate the inner text substance, keeping the tags.
 -- It will not cut words in the middle.
@@ -114,3 +128,13 @@ truncateInnerTextThenHealOuterHtml mLimit suffixStr htmlStr =
       Finite l -> l
   in
     _truncateInnerTextThenHealOuterHtml limitInt suffixStr htmlStr
+
+truncateInnerTextThenHealOuterHtmlM :: ∀ fx. Limit Int -> String -> String -> Run (EXCERPT + fx) String
+truncateInnerTextThenHealOuterHtmlM mLimit suffixStr htmlStr =
+  let
+    limitInt = case mLimit of
+      Infinite -> -1
+      Finite l -> l
+  in
+    truncateHtml limitInt suffixStr htmlStr
+

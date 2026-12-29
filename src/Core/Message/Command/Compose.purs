@@ -19,6 +19,7 @@ import Core.Mod.Trace.Trace (READER_TRACE, askTrace, readerTrace')
 import Data.Either (Either)
 import Data.Maybe (Maybe(..))
 import Run (Run)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE)
 import Core.Feat.Effect.Sleep (SLEEP)
 import Config.PublicConfig (READER_PUBLIC_CONFIG)
@@ -34,7 +35,7 @@ child
   => Reflect cmd
   => payload
   -> Run
-       (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + DOWNLOAD + UPLOAD + NEWSLETTER + RATE_LIMIT + CACHE + MAIL + READER_TRACE + GENERATE + SLEEP + READER_PUBLIC_CONFIG  + fx)
+       (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + DOWNLOAD + UPLOAD + NEWSLETTER + RATE_LIMIT + CACHE + MAIL + READER_TRACE + EXCERPT + GENERATE + SLEEP + READER_PUBLIC_CONFIG + fx)
        (Either TooMuchConcurrency (Result a))
 child payload = do
   trace <- askTrace

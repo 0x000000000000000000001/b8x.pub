@@ -26,6 +26,7 @@ import Core.Mod.Projection.Finder.Filter (Limit(..))
 import Yoga.JSON (class ReadForeign, class WriteForeign)
 import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe(..))
+import Data.Traversable (traverse)
 import Core.Message.Query.Payload (Need(..))
 import Core.Message.Query.Result (Return(..))
 import Core.Mod.Article.Projection.MagazineIssue as Projected
@@ -53,40 +54,45 @@ instance IsQuery SearchArticles State Fields Payload Result where
     config <- askPublicConfig
     page <- findArticles (defaultFindOpt { filter = filter, limit = Finite limit_, expectation = expectation, after = after, sort = sort })
 
+    articles <- page.items # traverse \(Article a) -> do
+      let
+        magazineSection = case needs.magazineSection of
+          NotNeeded -> NotGivenBecauseNotNeeded
+          Needed _ _ -> case a.magazineIssue of
+            Nothing -> Given Nothing
+            Just (Projected.MagazineIssue mi) -> Given $
+              case mi.section of
+                Just s -> Just $ s <#> \{ name } -> name
+                Nothing -> Nothing
+        magazineIssuePageNumber = case needs.magazineIssuePageNumber of
+          NotNeeded -> NotGivenBecauseNotNeeded
+          Needed _ _ -> case a.magazineIssue of
+            Nothing -> Given Nothing
+            Just (Projected.MagazineIssue mi) -> Given mi.pageNumber
+      lead <- buildLead needs.lead a.lead a.content
+      content <- buildContent needs.content a.content
+      η
+        { id: build needs.id a.id
+        , legacyId: build needs.legacyId a.legacyId
+        , title: buildTitle needs.title a.title
+        , lead
+        , notes: buildNotes needs.notes a.notes
+        , sources: buildSources needs.sources a.sources
+        , content
+        , theme: build needs.theme a.theme
+        , books: buildBooks needs.books a.books (buildBook config.objectStorage.urlBase)
+        , author: buildAuthor config.objectStorage.urlBase needs.author a.author
+        , illustrations: buildIllustrations needs.illustrations a.illustrations a.books (buildIllustration config.objectStorage.urlBase)
+        , slug: build needs.slug a.slug
+        , magazineSection
+        , magazineIssuePageNumber
+        , seoUpdatedAt: build needs.seoUpdatedAt a.seo.updatedAt
+        , writtenAt: build needs.writtenAt (unwrap a.writtenAt).instant
+        }
+
     η
-      { articles: page.items <#> \(Article a) ->
-          let
-            magazineSection = case needs.magazineSection of
-              NotNeeded -> NotGivenBecauseNotNeeded
-              Needed _ _ -> case a.magazineIssue of
-                Nothing -> Given Nothing
-                Just (Projected.MagazineIssue mi) -> Given $
-                  case mi.section of
-                    Just s -> Just $ s <#> \{ name } -> name
-                    Nothing -> Nothing
-            magazineIssuePageNumber = case needs.magazineIssuePageNumber of
-              NotNeeded -> NotGivenBecauseNotNeeded
-              Needed _ _ -> case a.magazineIssue of
-                Nothing -> Given Nothing
-                Just (Projected.MagazineIssue mi) -> Given mi.pageNumber
-          in
-            { id: build needs.id a.id
-            , legacyId: build needs.legacyId a.legacyId
-            , title: buildTitle needs.title a.title
-            , lead: buildLead needs.lead a.lead a.content
-            , notes: buildNotes needs.notes a.notes
-            , sources: buildSources needs.sources a.sources
-            , content: buildContent needs.content a.content
-            , theme: build needs.theme a.theme
-            , books: buildBooks needs.books a.books (buildBook config.objectStorage.urlBase)
-            , author: buildAuthor config.objectStorage.urlBase needs.author a.author
-            , illustrations: buildIllustrations needs.illustrations a.illustrations a.books (buildIllustration config.objectStorage.urlBase)
-            , slug: build needs.slug a.slug
-            , magazineSection
-            , magazineIssuePageNumber
-            , seoUpdatedAt: build needs.seoUpdatedAt a.seo.updatedAt
-            , writtenAt: build needs.writtenAt (unwrap a.writtenAt).instant
-            }
+      { articles
       , limit: limit_
       , hasNextPage: page.hasNextPage
       }
+

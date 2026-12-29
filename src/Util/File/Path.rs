@@ -1,10 +1,15 @@
 pub fn _rootDirAbsolutePath() -> String {
     // Like the JS module URL, generated-crate metadata is independent of cwd.
-    // The b8x Rust profile exports crates below run/bak/rust/output; using the
-    // executable's working directory would put caches inside a diagnostic build.
+    // Supports both standalone Rust profile exports (run/bak/rust/output) and octopurs builds (.octopurs).
     let manifest = env!("CARGO_MANIFEST_DIR");
-    let (root, _) = manifest
-        .split_once("/run/bak/rust/output/")
-        .expect("Util.File.Path: expected a b8x Rust profile export");
-    format!("{root}/")
+    if let Some((root, _)) = manifest.split_once("/run/bak/rust/output/") {
+        return format!("{root}/");
+    }
+    if let Some((root, _)) = manifest.split_once("/.octopurs/") {
+        return format!("{root}/");
+    }
+    let cwd = std::env::current_dir()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| "/".to_string());
+    format!("{}/", cwd.trim_end_matches('/'))
 }

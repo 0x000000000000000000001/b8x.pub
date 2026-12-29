@@ -17,6 +17,7 @@ import Core.Feat.Effect.RateLimit (RATE_LIMIT)
 import Core.Feat.Effect.Cache (CACHE)
 import Core.Feat.Effect.Mail (MAIL)
 import Core.Mod.Trace.Trace (READER_TRACE)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE, randomInt)
 import Core.Feat.Effect.Sleep (SLEEP, sleep)
 import Core.Feat.Process.Dispatch as ProcessDispatch
@@ -60,6 +61,7 @@ handleCommand'
            + RATE_LIMIT
            + CACHE
            + MAIL
+           + EXCERPT
            + GENERATE
            + SLEEP
            + READER_TRACE
@@ -103,6 +105,7 @@ handleCommand
            + RATE_LIMIT
            + CACHE
            + MAIL
+           + EXCERPT
            + GENERATE
            + SLEEP
            + READER_TRACE
@@ -128,6 +131,7 @@ handleCommand_
            + RATE_LIMIT
            + CACHE
            + MAIL
+           + EXCERPT
            + GENERATE
            + SLEEP
            + READER_TRACE

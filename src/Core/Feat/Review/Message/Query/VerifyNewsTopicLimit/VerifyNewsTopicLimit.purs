@@ -14,6 +14,7 @@ import Core.Mod.Projection.Index (PROJECTION_READ)
 import Run (Run)
 import Type.Row (type (+))
 import Core.Mod.Trace.Trace (READER_TRACE)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE)
 
 verifyNewsTopicLimit
@@ -26,6 +27,7 @@ verifyNewsTopicLimit
            + READER_PUBLIC_CONFIG
            + CACHE
            
+           + EXCERPT
            + GENERATE
            + READER_TRACE
            + fx

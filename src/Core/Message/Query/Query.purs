@@ -19,6 +19,7 @@ import Config.PublicConfig (READER_PUBLIC_CONFIG)
 import Core.Feat.Effect.Cache (CACHE)
 import Core.Feat.Effect.Cache as Cache
 import Core.Mod.Trace.Trace (READER_TRACE)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE)
 import Data.Maybe (Maybe(..))
 
@@ -53,9 +54,9 @@ defaultCachedWithSubject invalidationVersion subject = cached (30 * 24 * 3600) i
 class (Newtype query payload, ReadForeign query, WriteForeign query, Reflect query, Random query) <= IsQuery query (state :: Type) (fields :: Row Type) payload a | query -> state, query -> fields, query -> payload, query -> a where
   description :: String
 
-  handle :: ∀ fx. query -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + GENERATE + READER_TRACE + fx) a
+  handle :: ∀ fx. query -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) a
 
-  cacheStrategy :: ∀ fx. query -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + GENERATE + READER_TRACE + fx) CacheStrategy
+  cacheStrategy :: ∀ fx. query -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) CacheStrategy
 
 handleWithCache
   :: ∀ query state fields payload a fx
@@ -63,7 +64,7 @@ handleWithCache
   => ReadForeign a
   => WriteForeign a
   => query
-  -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + GENERATE + READER_TRACE + fx) a
+  -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) a
 handleWithCache query = do
   strategy <- cacheStrategy query
 
@@ -84,7 +85,7 @@ defaultHandle
   -> (state -> LoadedEvent -> state) -- play
   -> (∀ fx'. payload -> state -> Run (EXCEPT_LOGIC + fx') a) -- toResult
   -> query
-  -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + GENERATE + READER_TRACE + fx) a
+  -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) a
 defaultHandle filter initialState play toResult query = do
   let
     payload = unwrap query

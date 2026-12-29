@@ -12,6 +12,7 @@ import Config.PublicConfig (READER_PUBLIC_CONFIG)
 import Core.Message.Query.Payload (Need(..)) as Payload
 import Core.Message.Query.Result (Return(..)) as Result
 import Core.Feat.Effect.Cache (CACHE)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE)
 import Yoga.JSON (class ReadForeign, class WriteForeign)
 
@@ -27,6 +28,7 @@ handleQuery
            + PROJECTION_READ
            + READER_PUBLIC_CONFIG
            + CACHE
+           + EXCERPT
            + GENERATE
            + READER_TRACE
            + fx

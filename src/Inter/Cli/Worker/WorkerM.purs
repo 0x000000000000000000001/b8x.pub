@@ -7,6 +7,7 @@ import Config.PublicConfig (publicConfig, READER_PUBLIC_CONFIG, runPublicConfigR
 import Core.Event.EventStore (EVENT_STORE)
 import Core.Exception.Index (EXCEPT_LOGIC, LogicException, runLogicExcept)
 import Core.Feat.Effect.Cache (CACHE)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE, interpretGenerate)
 import Core.Feat.Effect.Sleep (SLEEP, interpretSleep)
 import Core.Feat.Effect.Mail (MAIL)
@@ -38,6 +39,7 @@ import Infra.Client.RabbitMq.RabbitMq as RabbitMq
 import Infra.Client.Sendy (READER_SENDY_CONFIG, runSendyConfigReader)
 import Infra.Client.Mailchimp.Mailchimp (READER_MAILCHIMP_CONFIG, runMailchimpConfigReader)
 import Infra.EventStore.Postgres.EventStore (interpretEventStore)
+import Infra.Excerpt.Go.Excerpt (interpretExcerpt)
 import Infra.Mail.Mock.Mail (interpretMailWithMock)
 import Infra.Mail.Ses.Mail (interpretMail)
 import Infra.Newsletter.Sendy (interpretNewsletter)
@@ -51,6 +53,7 @@ import Util.Signal (READER_SIGNAL_REF, SignalRef, initSignal, runSignalRefReader
 type WORKER =
   EVENT_STORE
     + QUEUE
+    + EXCERPT
     + GENERATE
     + SLEEP
     + DOWNLOAD
@@ -127,6 +130,7 @@ runWorkerM { postgresStoreClient, postgresEdgeClient, postgresStoreLockClient, r
     # runSendyConfigReader (Just internalConfig.sendy)
     # runMailchimpConfigReader (Just internalConfig.mailchimp)
     # runPublicConfigReader publicConfig
+    # interpretExcerpt
     # interpretGenerate
     # interpretSleep
     # runSignalRefReader signalRef
@@ -155,3 +159,4 @@ complete { postgresStoreClient, postgresEdgeClient, postgresStoreLockClient, rab
   Postgres.closeClient postgresEdgeClient
   Postgres.closeClient postgresStoreLockClient
   RabbitMq.closeClient rabbitMqClient
+

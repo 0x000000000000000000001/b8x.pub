@@ -63,3 +63,4 @@ function _truncateInnerTextThenHealOuterHtml(int $limit, string $suffix, string 
     $out = \str_replace('<?xml encoding="utf-8" ?>', '', $out);
     return $out . ($truncated ? $suffix : '');
 }
+

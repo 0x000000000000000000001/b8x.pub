@@ -56,16 +56,18 @@ instance IsQuery GetArticle State Fields Payload Result where
 
     case mArticle of
       Just (Article a) -> do
+        content <- buildContent needs.content a.content
+        lead <- buildLead needs.lead a.lead a.content
         η $ Just
           { id: build needs.id a.id
           , legacyId: build needs.legacyId a.legacyId
           , title: buildTitle needs.title a.title
-          , content: buildContent needs.content a.content
+          , content
           , theme: build needs.theme a.theme
           , books: buildBooks needs.books a.books (buildBook config.objectStorage.urlBase)
           , author: buildAuthor config.objectStorage.urlBase needs.author a.author
           , illustrations: buildIllustrations needs.illustrations a.illustrations a.books (buildIllustration config.objectStorage.urlBase)
-          , lead: buildLead needs.lead a.lead a.content
+          , lead
           , notes: buildNotes needs.notes a.notes
           , sources: buildSources needs.sources a.sources
           , magazineIssue: build needs.magazineIssue a.magazineIssue
@@ -74,3 +76,4 @@ instance IsQuery GetArticle State Fields Payload Result where
 
       Nothing -> do
         η (Nothing :: Result)
+

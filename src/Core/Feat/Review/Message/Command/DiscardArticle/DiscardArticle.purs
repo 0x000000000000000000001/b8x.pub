@@ -14,6 +14,7 @@ import Config.PublicConfig (READER_PUBLIC_CONFIG)
 import Core.Event.EventStore (EVENT_STORE)
 import Core.Exception.Index (EXCEPT_LOGIC)
 import Core.Feat.Effect.Cache (CACHE)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE)
 import Core.Feat.Effect.Sleep (SLEEP)
 import Core.Feat.Effect.Mail (MAIL)
@@ -42,6 +43,7 @@ childDiscardArticle
            + CACHE
            + MAIL
            + READER_TRACE
+           + EXCERPT
            + GENERATE
            + SLEEP
            + READER_PUBLIC_CONFIG
@@ -65,6 +67,7 @@ discardArticle
            + RATE_LIMIT
            + CACHE
            + MAIL
+           + EXCERPT
            + GENERATE
            + SLEEP
            + READER_TRACE

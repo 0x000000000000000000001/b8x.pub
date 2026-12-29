@@ -1,21 +1,28 @@
-module Core.Mod.Article.Content.Excerpt.MatchingPodium (podiumExcerpt) where
+module Core.Mod.Article.Content.Excerpt.MatchingPodium
+  ( podiumExcerpt
+  , podiumExcerptM
+  ) where
 
 import Proem
 
-import Core.Mod.Article.Content.Excerpt.CutStrategy (defaultSuffixValue)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Mod.Article.Content.Content (Content)
-import Core.Mod.Article.Content.Excerpt.Excerpt (cleanHtml_, defaultCutStrategy_, healHtml)
+import Core.Mod.Article.Content.Excerpt.CutStrategy (defaultSuffixValue)
+import Core.Mod.Article.Content.Excerpt.Excerpt (cleanHtml_, defaultCutStrategy_, healHtml, healHtmlM)
 import Core.Mod.Html.Html (unsafeFromString)
 import Data.Array as Array
-import Data.List as List
 import Data.CatQueue as CatQueue
-import Data.Set as Set
+import Data.List as List
 import Data.Maybe (Maybe(..))
+import Data.Set as Set
 import Data.String as String
 import Data.String.CodeUnits as StringCU
-import Data.String.Regex.Unsafe (unsafeRegex)
 import Data.String.Regex as Regex
 import Data.String.Regex.Flags (noFlags)
+import Data.String.Regex.Unsafe (unsafeRegex)
+import Data.Traversable (traverse)
+import Run (Run)
+import Type.Row (type (+))
 import Util.Html.Clean.Clean (UntagOpt)
 import Util.Type.String.String (Token(..), removeAccents, tokenize)
 import Util.Type.String.ToString (toString)
@@ -54,8 +61,8 @@ findSpaceAfter idx str = go idx
     Just ' ' -> i
     _ -> go (i + 1)
 
-podiumExcerpt :: Array String -> Content -> UntagOpt -> Maybe String -> Maybe Content
-podiumExcerpt searchWords content opts newlineReplacement =
+preparePodium :: Array String -> Content -> UntagOpt -> Maybe String -> Maybe { prefix :: String, suffix :: String, rawSnippets :: Array String }
+preparePodium searchWords content opts newlineReplacement =
   let
     contentZone = String.take maxSearchZoneLength $ cleanHtml_ opts newlineReplacement (toString content)
     tokens = tokenize contentZone
@@ -96,7 +103,7 @@ podiumExcerpt searchWords content opts newlineReplacement =
         merge (List.Cons r1 (List.Cons r2 r2s)) =
           let
             mergedEnd = max r1.end r2.end
-          -- Prevent data exfiltration: limit maximum length of a merged range 
+          -- Prevent data exfiltration: limit maximum length of a merged range
           -- to avoid an attacker forcing overlaps to read the entire article content.
           in
             if r1.end >= r2.start && (mergedEnd - r1.start) <= (3 * defaultCutStrategy_) then
@@ -135,10 +142,9 @@ podiumExcerpt searchWords content opts newlineReplacement =
                 , end: findSpaceAfter (r.end + halfMissing) contentZone
                 }
 
-        snippets = finalRanges <#> \r ->
+        rawSnippets = finalRanges <#> \r ->
           StringCU.slice r.start r.end contentZone
             # cleanSnippetBorders
-            # healHtml
 
         prefix = case Array.head finalRanges of
           Just r | r.start > 0 -> "..."
@@ -147,10 +153,24 @@ podiumExcerpt searchWords content opts newlineReplacement =
         suffix = case Array.last finalRanges of
           Just r | r.end < contentZoneLength -> "..."
           _ -> ""
-
-        finalStr = prefix <> String.joinWith (defaultSuffixValue <> " ") snippets <> suffix
       in
-        Just (unsafeFromString finalStr)
+        Just { prefix, suffix, rawSnippets }
+
+podiumExcerpt :: Array String -> Content -> UntagOpt -> Maybe String -> Maybe Content
+podiumExcerpt searchWords content opts newlineReplacement =
+  preparePodium searchWords content opts newlineReplacement <#> \{ prefix, suffix, rawSnippets } ->
+    let
+      snippets = rawSnippets <#> healHtml
+    in
+      unsafeFromString (prefix <> String.joinWith (defaultSuffixValue <> " ") snippets <> suffix)
+
+podiumExcerptM :: ∀ fx. Array String -> Content -> UntagOpt -> Maybe String -> Run (EXCERPT + fx) (Maybe Content)
+podiumExcerptM searchWords content opts newlineReplacement =
+  case preparePodium searchWords content opts newlineReplacement of
+    Nothing -> η Nothing
+    Just { prefix, suffix, rawSnippets } -> do
+      snippets <- traverse healHtmlM rawSnippets
+      η $ Just $ unsafeFromString (prefix <> String.joinWith (defaultSuffixValue <> " ") snippets <> suffix)
 
 cleanSnippetBorders :: String -> String
 cleanSnippetBorders str =
@@ -161,3 +181,4 @@ cleanSnippetBorders str =
     s2 = Regex.replace' regEnd (\_ _ -> "") s1
   in
     s2
+

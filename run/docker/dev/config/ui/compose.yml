@@ -7,6 +7,8 @@ services:
       - ${ROOT_DIR}/test:/var/www/b8x/test
       - ${ROOT_DIR}/public:/var/www/b8x/public
       - ${ROOT_DIR}/run/bak:/var/www/b8x/run/bak
+      - ${ROOT_DIR}/.octopurs:/var/www/b8x/.octopurs
+      - ${ROOT_DIR}/octopurs.toml:/var/www/b8x/octopurs.toml
       - ${ROOT_DIR}/spago.yaml:/var/www/b8x/spago.yaml
       - ${ROOT_DIR}/spago.lock:/var/www/b8x/spago.lock
       - ${ROOT_DIR}/.spago:/var/www/b8x/.spago

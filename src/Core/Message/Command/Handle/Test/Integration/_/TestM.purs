@@ -9,6 +9,7 @@ import Core.Exception.Index (EXCEPT_LOGIC, runLogicExcept)
 import Core.Message.Command.Handle.Download (DOWNLOAD, interpretDownloadWithMock)
 import Core.Message.Command.Handle.Upload (UPLOAD, interpretUploadWithMock)
 import Core.Feat.Effect.Newsletter (NEWSLETTER, interpretNewsletterWithMock)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE, interpretGenerate)
 import Core.Feat.Effect.Sleep (SLEEP, interpretSleep)
 import Core.Feat.Effect.RateLimit (RATE_LIMIT)
@@ -22,6 +23,7 @@ import Infra.Client.Postgres.Postgres as Postgres
 import Infra.Client.RabbitMq.RabbitMq (READER_RABBIT_MQ_CLIENT, runRabbitMqClientReader)
 import Infra.Client.RabbitMq.RabbitMq as RabbitMq
 import Infra.EventStore.Postgres.EventStore (interpretEventStore)
+import Infra.Excerpt.Go.Excerpt (interpretExcerpt)
 import Core.Mod.Infra.Projection.CopyOnWrite.Index (evalProjectionWriteCopyState)
 import Core.Mod.Infra.Projection.Index (PROJECTION)
 import Core.Mod.Infra.Projection.Postgres.Finder.Index (interpretProjectionReadFind)
@@ -38,6 +40,7 @@ import Infra.Mail.Mock.Mail (interpretMailWithMock)
 type TEST =
   EVENT_STORE
     + PROJECTION
+    + EXCERPT
     + GENERATE
     + SLEEP
     + DOWNLOAD
@@ -80,6 +83,7 @@ runTestM { postgresStoreClient, postgresEdgeClient, postgresStoreLockClient, rab
     # interpretUploadWithMock
     # interpretNewsletterWithMock
     # interpretRateLimit
+    # interpretExcerpt
     # interpretGenerate
     # interpretSleep
     # interpretQueueWithNoop

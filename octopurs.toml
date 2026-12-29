@@ -1,0 +1,29 @@
+# Octopurs polyglot configuration for b8x.
+# Starts 100% JS (zero IPC, zero extra workers) while keeping Go/Rust/PHP manifests
+# pre-wired so any module can later offload calls via `call @Rust` / `call @Go` / `call @PHP`.
+
+target = "js"
+js_mode = "modular"
+trace = false
+shutdown_grace_ms = 450000
+extra_sources = "test/**/*.purs"
+
+# Runtime dependency manifests (kept under run/bak/<lang>/)
+package_json = "run/bak/js/package.json"
+node_modules = "run/bak/js/node_modules"
+go_mod = "run/bak/go/module/go.mod"
+cargo_toml = "run/bak/rust/octo/Cargo.toml"
+composer_json = "run/bak/php/octo/composer.json"
+php_autoload = "run/bak/php/octo/vendor/autoload.php"
+
+[entries]
+api = "Inter.Api.Main"
+worker = "Inter.Cli.Worker.Main"
+projection = "Inter.Cli.Projection.Main"
+ping = "Inter.Cli.Ping.Main"
+logic = "Inter.Cli.Logic.Main"
+codegen = "Inter.Cli.CodeGen.Main"
+tmp = "Inter.Cli.Tmp.Main"
+test = "Test.Main"
+ui = "Inter.Ui.Main"
+

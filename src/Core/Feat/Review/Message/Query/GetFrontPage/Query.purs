@@ -6,6 +6,7 @@ import Config.PublicConfig (READER_PUBLIC_CONFIG, askPublicConfig)
 import Control.Alt ((<|>))
 import Core.Event.EventStore (EVENT_STORE)
 import Core.Exception.Index (EXCEPT_LOGIC)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Message.Query.Handle (build)
 import Core.Message.Query.Payload (Fold(..)) as Payload
 import Core.Message.Query.Payload (Need(..))
@@ -97,12 +98,18 @@ instance IsQuery GetFrontPage State Fields Payload Result where
       urlBase = config.objectStorage.urlBase
       build = buildResponseArticle urlBase articleMap
 
+    topLeftRes <- build needs.topLeft grid.topLeft
+    topRightRes <- build needs.topRight grid.topRight
+    centerRes <- build needs.center grid.center
+    bottomLeftRes <- build needs.bottomLeft grid.bottomLeft
+    bottomRightRes <- build needs.bottomRight grid.bottomRight
+
     η
-      { topLeft: build needs.topLeft grid.topLeft
-      , topRight: build needs.topRight grid.topRight
-      , center: build needs.center grid.center
-      , bottomLeft: build needs.bottomLeft grid.bottomLeft
-      , bottomRight: build needs.bottomRight grid.bottomRight
+      { topLeft: topLeftRes
+      , topRight: topRightRes
+      , center: centerRes
+      , bottomLeft: bottomLeftRes
+      , bottomRight: bottomRightRes
       }
     where
     normalizeArticles :: FrontPageArticles -> Set ArticleId -> FrontPageArticles
@@ -175,32 +182,37 @@ instance IsQuery GetFrontPage State Fields Payload Result where
         }
 
     buildResponseArticle
-      :: String
+      :: ∀ fx
+       . String
       -> Map ArticleId Article
       -> Need ArticleOpt ArticleInnerNeeds
       -> Maybe ArticleId
-      -> Return ResultArticle.Article
+      -> Run (EXCERPT + fx) (Return ResultArticle.Article)
     buildResponseArticle urlBase articleMap need mId = case need of
-      NotNeeded -> NotGivenBecauseNotNeeded
-      Needed Payload.Folded Payload.Folded -> case mId of
+      NotNeeded -> η NotGivenBecauseNotNeeded
+      Needed Payload.Folded Payload.Folded -> η case mId of
         Nothing -> NotGivenBecauseNotFound
         Just id -> Given (Result.Folded (Just id))
       Needed (Payload.Unfolded _) (Payload.Unfolded innerNeeds_) -> case mId >>= \id -> Map.lookup id articleMap of
-        Nothing -> NotGivenBecauseNotFound
-        Just (Article a) -> Given $ Result.Unfolded $ Just
-          { id: build innerNeeds_.id a.id
-          , legacyId: build innerNeeds_.legacyId a.legacyId
-          , slug: build innerNeeds_.slug a.slug
-          , title: buildTitle innerNeeds_.title a.title
-          , content: buildContent innerNeeds_.content a.content
-          , theme: build innerNeeds_.theme a.theme
-          , books: buildBooks innerNeeds_.books a.books (buildBook urlBase)
-          , author: buildAuthor urlBase innerNeeds_.author a.author
-          , illustrations: buildIllustrations innerNeeds_.illustrations a.illustrations a.books (buildIllustration urlBase)
-          , lead: buildLead innerNeeds_.lead a.lead a.content
-          , notes: buildNotes innerNeeds_.notes a.notes
-          , writtenAt: build innerNeeds_.writtenAt a.writtenAt
-          }
-      Needed _ _ -> case mId of
+        Nothing -> η NotGivenBecauseNotFound
+        Just (Article a) -> do
+          content <- buildContent innerNeeds_.content a.content
+          lead <- buildLead innerNeeds_.lead a.lead a.content
+          η $ Given $ Result.Unfolded $ Just
+            { id: build innerNeeds_.id a.id
+            , legacyId: build innerNeeds_.legacyId a.legacyId
+            , slug: build innerNeeds_.slug a.slug
+            , title: buildTitle innerNeeds_.title a.title
+            , content
+            , theme: build innerNeeds_.theme a.theme
+            , books: buildBooks innerNeeds_.books a.books (buildBook urlBase)
+            , author: buildAuthor urlBase innerNeeds_.author a.author
+            , illustrations: buildIllustrations innerNeeds_.illustrations a.illustrations a.books (buildIllustration urlBase)
+            , lead
+            , notes: buildNotes innerNeeds_.notes a.notes
+            , writtenAt: build innerNeeds_.writtenAt a.writtenAt
+            }
+      Needed _ _ -> η case mId of
         Nothing -> NotGivenBecauseNotFound
         Just id -> Given (Result.Folded (Just id))
+

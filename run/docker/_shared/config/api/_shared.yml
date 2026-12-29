@@ -11,8 +11,11 @@ x-api: &api
     - ${ROOT_DIR}/src:/var/www/b8x/src
     - ${ROOT_DIR}/test:/var/www/b8x/test
     - ${ROOT_DIR}/run/bak:/var/www/b8x/run/bak
+    - ${ROOT_DIR}/.octopurs:/var/www/b8x/.octopurs
+    - ${ROOT_DIR}/octopurs.toml:/var/www/b8x/octopurs.toml
     - ${ROOT_DIR}/public:/var/www/b8x/public
     - ${ROOT_DIR}/var/api/cache:/var/www/b8x/var/api/cache
+    - ${ROOT_DIR}/var/api/proj:/var/www/b8x/var/api/proj
     - ${ROOT_DIR}/var/sock:/var/www/b8x/var/sock
   stdin_open: true
   tty: true

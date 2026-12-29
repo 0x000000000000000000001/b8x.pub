@@ -16,6 +16,7 @@ import Core.Feat.Effect.Newsletter (NEWSLETTER, interpretNewsletterWithMock)
 import Core.Feat.Effect.RateLimit (RATE_LIMIT)
 import Core.Feat.Effect.Cache (CACHE)
 import Core.Feat.Effect.Mail (MAIL)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE, interpretGenerate)
 import Core.Feat.Effect.Sleep (SLEEP, interpretSleep)
 import Config.PublicConfig (READER_PUBLIC_CONFIG, publicConfig, runPublicConfigReader)
@@ -35,6 +36,7 @@ import Infra.Client.RabbitMq.RabbitMq (READER_RABBIT_MQ_CLIENT, runRabbitMqClien
 import Infra.Client.RabbitMq.RabbitMq as RabbitMq
 import Infra.RateLimit.Postgres.RateLimit (interpretRateLimit)
 import Infra.EventStore.Postgres.EventStore (interpretEventStore)
+import Infra.Excerpt.Go.Excerpt (interpretExcerpt)
 import Run (AFF, EFFECT, Run, runBaseAff')
 import Type.Row (type (+))
 import Util.I18n (Language(..), translate)
@@ -49,6 +51,7 @@ type TEST =
     + RATE_LIMIT
     + CACHE
     + MAIL
+    + EXCERPT
     + GENERATE
     + SLEEP
     + READER_PUBLIC_CONFIG
@@ -87,6 +90,7 @@ runTestM { postgresStoreClient, postgresEdgeClient, postgresStoreLockClient, rab
     # interpretRateLimit
     # interpretCache
     # interpretMailWithMock
+    # interpretExcerpt
     # interpretGenerate
     # interpretSleep
     # runPublicConfigReader publicConfig

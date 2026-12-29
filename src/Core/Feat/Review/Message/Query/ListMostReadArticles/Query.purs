@@ -27,6 +27,7 @@ import Data.Array as Array
 import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe(..))
 import Data.Newtype (class Newtype)
+import Data.Traversable (traverse)
 import Util.Type.Random (class Random)
 import Util.Type.Type (class Reflect, reflectConstructorName)
 
@@ -60,20 +61,24 @@ instance IsQuery ListMostReadArticles State Fields Payload Result where
 
     page <- findArticles (defaultFindOpt { filter = Just finalFilterWithoutFrontPage, limit = Finite 12, expectation = SlowerSomethingBetterThanQuickNothing, sort = [ Sort.by @"readCount" Sort.Desc, Sort.by @"writtenAt" Sort.Desc ] })
 
-    η
-      { articles: page.items <#> \(Article a) ->
-          { id: build needs.id a.id
-          , legacyId: build needs.legacyId a.legacyId
-          , title: buildTitle needs.title a.title
-          , lead: buildLead needs.lead a.lead a.content
-          , notes: buildNotes needs.notes a.notes
-          , sources: buildSources needs.sources a.sources
-          , content: buildContent needs.content a.content
-          , theme: build needs.theme a.theme
-          , books: buildBooks needs.books a.books (buildBook config.objectStorage.urlBase)
-          , author: buildAuthor config.objectStorage.urlBase needs.author a.author
-          , illustrations: buildIllustrations needs.illustrations a.illustrations a.books (buildIllustration config.objectStorage.urlBase)
-          , slug: build needs.slug a.slug
-          , writtenAt: build needs.writtenAt a.writtenAt
-          }
-      }
+    articles <- page.items # traverse \(Article a) -> do
+      lead <- buildLead needs.lead a.lead a.content
+      content <- buildContent needs.content a.content
+      η
+        { id: build needs.id a.id
+        , legacyId: build needs.legacyId a.legacyId
+        , title: buildTitle needs.title a.title
+        , lead
+        , notes: buildNotes needs.notes a.notes
+        , sources: buildSources needs.sources a.sources
+        , content
+        , theme: build needs.theme a.theme
+        , books: buildBooks needs.books a.books (buildBook config.objectStorage.urlBase)
+        , author: buildAuthor config.objectStorage.urlBase needs.author a.author
+        , illustrations: buildIllustrations needs.illustrations a.illustrations a.books (buildIllustration config.objectStorage.urlBase)
+        , slug: build needs.slug a.slug
+        , writtenAt: build needs.writtenAt a.writtenAt
+        }
+
+    η { articles }
+

@@ -11,7 +11,7 @@ import Core.Message.Command.Command (class IsCommand, class IsProtectedAgainstCo
 import Core.Feat.Newsletter.Message.Command.PrefillNewsletterCampaignEmail.Payload (Fields, Payload)
 import Core.Feat.Newsletter.Message.Command.PrefillNewsletterCampaignEmail.Result (Result)
 import Core.Feat.Newsletter.Message.Command.PrefillNewsletterCampaignEmail.State (State, initialState)
-import Core.Feat.Effect.Newsletter (PrefillArticle, prefillCampaign)
+import Core.Feat.Effect.Newsletter (prefillCampaign)
 import Yoga.JSON (class ReadForeign, class WriteForeign)
 import Data.Either (Either(..))
 import Util.Type.Random (class Random)
@@ -32,7 +32,8 @@ import Core.Event.EventStore (loadEvents)
 import Core.Feat.Newsletter.Message.Command.PrefillNewsletterCampaignEmail.Play (play)
 import Core.Mod.Newsletter.State as Newsletter
 import Data.Array (foldl, find, mapMaybe, elem, head)
-import Core.Mod.Article.Content.Excerpt.Excerpt (findSentenceEnd, truncateInnerTextThenHealOuterHtml)
+import Data.TraversableWithIndex (traverseWithIndex)
+import Core.Mod.Article.Content.Excerpt.Excerpt (findSentenceEnd, truncateInnerTextThenHealOuterHtmlM)
 import Data.Tuple (Tuple(..))
 import Util.Html.Encode.Encode (decodeHtmlEntities)
 import Util.Type.Limit (Limit(..))
@@ -150,154 +151,149 @@ instance
               )
               articles
 
-            prefillArticles :: Array PrefillArticle
-            prefillArticles = Array.mapWithIndex
-              ( \index a ->
-                  let
-                    title = case a.title of
-                      Given (NonEmptyHtml t) -> untagAll false t
-                      _ -> ""
-                    lead = case a.lead of
-                      Given l -> case l.lead of
-                        Given (Just (NonEmptyHtml rawHtml)) ->
-                          let
-                            html =
-                              if index == 5 then
-                                case head (split (Pattern "<a ") rawHtml) of
-                                  Just firstPart -> firstPart
-                                  Nothing -> rawHtml
-                              else
-                                rawHtml
-
-                            str = untagAll false html
-                            minB = if index == 5 then 500 else 800
-                            maxB = if index == 5 then 700 else 1000
-                          in
-                            if index == 5 || length str <= maxB then html
-                            else
-                              let
-                                Tuple limit isHardCut = findSentenceEnd minB maxB (decodeHtmlEntities str)
-                                suffix = if isHardCut then defaultSuffixValue else ""
-                              in
-                                truncateInnerTextThenHealOuterHtml (Finite limit) suffix html
-                        _ -> ""
-                      _ -> ""
-                    extract = case a.content of
-                      Given (NonEmptyHtml rawHtml) ->
-                        let
-                          html =
-                            if index == 5 then
-                              case head (split (Pattern "<a ") rawHtml) of
-                                Just firstPart -> firstPart
-                                Nothing -> rawHtml
-                            else
-                              rawHtml
-
-                          str = untagAll false html
-                          minB = if index == 5 then 500 else 800
-                          maxB = if index == 5 then 700 else 1000
-                        in
-                          if index == 5 || length str <= maxB then html
+          prefillArticles <- traverseWithIndex
+            ( \index a -> do
+                let
+                  title = case a.title of
+                    Given (NonEmptyHtml t) -> untagAll false t
+                    _ -> ""
+                lead <- case a.lead of
+                  Given l -> case l.lead of
+                    Given (Just (NonEmptyHtml rawHtml)) -> do
+                      let
+                        html =
+                          if index == 5 then
+                            case head (split (Pattern "<a ") rawHtml) of
+                              Just firstPart -> firstPart
+                              Nothing -> rawHtml
                           else
-                            let
-                              Tuple limit isHardCut = findSentenceEnd minB maxB (decodeHtmlEntities str)
-                              suffix = if isHardCut then defaultSuffixValue else ""
-                            in
-                              truncateInnerTextThenHealOuterHtml (Finite limit) suffix html
-                      _ -> ""
-                    authorName = case a.author of
-                      Given (Just authorData) -> case authorData.name of
-                        Given (NonEmptyHtml authorNameHtml) -> untagAll false authorNameHtml
-                        _ -> "Auteur(e) inconnu(e)"
-                      _ -> "Auteur(e) inconnu(e)"
+                            rawHtml
 
-                    booksData = case a.books of
-                      Given (Result.Unfolded bs) ->
+                        str = untagAll false html
+                        minB = if index == 5 then 500 else 800
+                        maxB = if index == 5 then 700 else 1000
+                      if index == 5 || length str <= maxB then η html
+                      else do
                         let
-                          names = bs <#> \b -> case b.name of
-                            Given (NonEmptyHtml bookNameHtml) ->
-                              let
-                                cleanedHtml = untagExcept [ "i", "em" ] false bookNameHtml
-                                boldedHtml = replaceAll (Pattern "<i>") (Replacement "<i style=\"font-weight: bold;\">") cleanedHtml
-                                boldedHtml2 = replaceAll (Pattern "<em>") (Replacement "<em style=\"font-weight: bold;\">") boldedHtml
-                              in
-                                boldedHtml2
-                            _ -> "Titre inconnu"
-                          authors = bs <#> \b -> case b.authors of
-                            Given auths -> case auths of
-                              [] -> "Auteur(e) inconnu(e)"
-                              _ ->
-                                let
-                                  namesArr = auths <#> \author -> let (NonEmptyHtml authorNameHtml2) = author.name in untagAll false authorNameHtml2
-                                in
-                                  case namesArr of
-                                    [ singleName ] -> singleName
-                                    [ a1, a2 ] -> a1 <> " et " <> a2
-                                    arr -> case Array.init arr, Array.last arr of
-                                      Just initialNames, Just lastName -> joinWith ", " initialNames <> " et " <> lastName
-                                      _, _ -> joinWith ", " arr
-                            _ -> "Auteur(e) inconnu(e)"
-                          years = bs <#> \b -> case b.year of
-                            Given (Just (Year y)) -> (y.approximately ? "vers " ↔ "") <> show (fromEnum (unwrap y.year))
-                            _ -> "Date de parution inconnue"
-                          editors = bs <#> \b -> case b.editor of
-                            Given (Just (NonEmptyHtml editorNameHtml)) -> untagAll false editorNameHtml
-                            _ -> "Éditeur inconnu"
-                          prefix = case head bs of
-                            Just b -> case b.authors of
-                              Given auths -> case head auths of
-                                Just author ->
-                                  let
-                                    (NonEmptyHtml authorNameHtml2) = author.name
-                                    name = untagAll false authorNameHtml2
-                                    firstChar = removeAccents (toLower (take 1 name))
-                                  in
-                                    if elem firstChar [ "a", "e", "i", "o", "u", "y", "h" ] then "d'" else "de "
-                                Nothing -> "de "
-                              _ -> ""
-                            Nothing -> ""
-                          covers = bs <#> \b -> case b.cover of
-                            Given (Just cOpt) -> case cOpt.src of
-                              Given src -> src
-                              _ -> ""
-                            _ -> ""
-                          cover = case head covers of
-                            Just c -> c
-                            Nothing -> ""
-                        in
-                          { names, authors, years, editors, prefix, cover }
-                      _ -> { names: [], authors: [], years: [], editors: [], prefix: "", cover: "" }
-                  in
+                          Tuple limit isHardCut = findSentenceEnd minB maxB (decodeHtmlEntities str)
+                          suffix = if isHardCut then defaultSuffixValue else ""
+                        truncateInnerTextThenHealOuterHtmlM (Finite limit) suffix html
+                    _ -> η ""
+                  _ -> η ""
+                extract <- case a.content of
+                  Given (NonEmptyHtml rawHtml) -> do
                     let
-                      illustrationUrl = case a.illustrations of
-                        Given ills -> case Array.head ills of
-                          Just ill -> case ill.image of
-                            Given img -> case img.src of
-                              Given src -> src
-                              _ -> ""
+                      html =
+                        if index == 5 then
+                          case head (split (Pattern "<a ") rawHtml) of
+                            Just firstPart -> firstPart
+                            Nothing -> rawHtml
+                        else
+                          rawHtml
+
+                      str = untagAll false html
+                      minB = if index == 5 then 500 else 800
+                      maxB = if index == 5 then 700 else 1000
+                    if index == 5 || length str <= maxB then η html
+                    else do
+                      let
+                        Tuple limit isHardCut = findSentenceEnd minB maxB (decodeHtmlEntities str)
+                        suffix = if isHardCut then defaultSuffixValue else ""
+                      truncateInnerTextThenHealOuterHtmlM (Finite limit) suffix html
+                  _ -> η ""
+                let
+                  authorName = case a.author of
+                    Given (Just authorData) -> case authorData.name of
+                      Given (NonEmptyHtml authorNameHtml) -> untagAll false authorNameHtml
+                      _ -> "Auteur(e) inconnu(e)"
+                    _ -> "Auteur(e) inconnu(e)"
+
+                  booksData = case a.books of
+                    Given (Result.Unfolded bs) ->
+                      let
+                        names = bs <#> \b -> case b.name of
+                          Given (NonEmptyHtml bookNameHtml) ->
+                            let
+                              cleanedHtml = untagExcept [ "i", "em" ] false bookNameHtml
+                              boldedHtml = replaceAll (Pattern "<i>") (Replacement "<i style=\"font-weight: bold;\">") cleanedHtml
+                              boldedHtml2 = replaceAll (Pattern "<em>") (Replacement "<em style=\"font-weight: bold;\">") boldedHtml
+                            in
+                              boldedHtml2
+                          _ -> "Titre inconnu"
+                        authors = bs <#> \b -> case b.authors of
+                          Given auths -> case auths of
+                            [] -> "Auteur(e) inconnu(e)"
+                            _ ->
+                              let
+                                namesArr = auths <#> \author -> let (NonEmptyHtml authorNameHtml2) = author.name in untagAll false authorNameHtml2
+                              in
+                                case namesArr of
+                                  [ singleName ] -> singleName
+                                  [ a1, a2 ] -> a1 <> " et " <> a2
+                                  arr -> case Array.init arr, Array.last arr of
+                                    Just initialNames, Just lastName -> joinWith ", " initialNames <> " et " <> lastName
+                                    _, _ -> joinWith ", " arr
+                          _ -> "Auteur(e) inconnu(e)"
+                        years = bs <#> \b -> case b.year of
+                          Given (Just (Year y)) -> (y.approximately ? "vers " ↔ "") <> show (fromEnum (unwrap y.year))
+                          _ -> "Date de parution inconnue"
+                        editors = bs <#> \b -> case b.editor of
+                          Given (Just (NonEmptyHtml editorNameHtml)) -> untagAll false editorNameHtml
+                          _ -> "Éditeur inconnu"
+                        prefix = case head bs of
+                          Just b -> case b.authors of
+                            Given auths -> case head auths of
+                              Just author ->
+                                let
+                                  (NonEmptyHtml authorNameHtml2) = author.name
+                                  name = untagAll false authorNameHtml2
+                                  firstChar = removeAccents (toLower (take 1 name))
+                                in
+                                  if elem firstChar [ "a", "e", "i", "o", "u", "y", "h" ] then "d'" else "de "
+                              Nothing -> "de "
                             _ -> ""
                           Nothing -> ""
+                        covers = bs <#> \b -> case b.cover of
+                          Given (Just cOpt) -> case cOpt.src of
+                            Given src -> src
+                            _ -> ""
+                          _ -> ""
+                        cover = case head covers of
+                          Just c -> c
+                          Nothing -> ""
+                      in
+                        { names, authors, years, editors, prefix, cover }
+                    _ -> { names: [], authors: [], years: [], editors: [], prefix: "", cover: "" }
+
+                  illustrationUrl = case a.illustrations of
+                    Given ills -> case Array.head ills of
+                      Just ill -> case ill.image of
+                        Given img -> case img.src of
+                          Given src -> src
+                          _ -> ""
                         _ -> ""
-                      link = case a.slug of
-                        Given slug -> toAbsolute_ publicConfig.ui.host (print (root segment) (toString slug))
-                        _ -> ""
-                    in
-                      { title
-                      , lead
-                      , extract
-                      , authorName
-                      , bookNames: booksData.names
-                      , bookAuthors: booksData.authors
-                      , bookEditors: booksData.editors
-                      , bookYears: booksData.years
-                      , bookPrefix: booksData.prefix
-                      , link: link
-                      , keywords: []
-                      , illustrationUrl: illustrationUrl
-                      , bookCoverUrl: booksData.cover
-                      }
-              )
-              orderedArticles
+                      Nothing -> ""
+                    _ -> ""
+                  link = case a.slug of
+                    Given slug -> toAbsolute_ publicConfig.ui.host (print (root segment) (toString slug))
+                    _ -> ""
+                η
+                  { title
+                  , lead
+                  , extract
+                  , authorName
+                  , bookNames: booksData.names
+                  , bookAuthors: booksData.authors
+                  , bookEditors: booksData.editors
+                  , bookYears: booksData.years
+                  , bookPrefix: booksData.prefix
+                  , link: link
+                  , keywords: []
+                  , illustrationUrl: illustrationUrl
+                  , bookCoverUrl: booksData.cover
+                  }
+            )
+            orderedArticles
 
           let
             currentInstant = case Base.instant (Milliseconds n) of
@@ -335,3 +331,4 @@ type PrefillNewsletterCampaignEmailAliasRow r =
   , "DupliquerCampagneNewsletterVersSendy" :: PrefillNewsletterCampaignEmail
   | r
   )
+

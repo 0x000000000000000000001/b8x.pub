@@ -49,6 +49,7 @@ instance IsQuery GetArticleQuote State Fields Payload Result where
       Nothing -> η Nothing
       Just (Quote q) -> do
         let a = q.article
+        lead <- buildLead needs.lead a.lead a.content
         η $ Just
           { quote: q.quote
           , slug: a.slug
@@ -58,8 +59,9 @@ instance IsQuery GetArticleQuote State Fields Payload Result where
               , books: buildBooks needs.books a.books (buildBook config.objectStorage.urlBase)
               , author: buildAuthor config.objectStorage.urlBase needs.author a.author
               , illustrations: buildIllustrations needs.illustrations a.illustrations a.books (buildIllustration config.objectStorage.urlBase)
-              , lead: buildLead needs.lead a.lead a.content
+              , lead
               , slug: build needs.slug a.slug
               , writtenAt: build needs.writtenAt (unwrap a.writtenAt).instant
               }
           }
+

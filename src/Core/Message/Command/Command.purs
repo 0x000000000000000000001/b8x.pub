@@ -15,6 +15,7 @@ import Core.Feat.Effect.RateLimit (RATE_LIMIT)
 import Core.Feat.Effect.Cache (CACHE)
 import Core.Feat.Effect.Mail (MAIL)
 import Core.Mod.Trace.Trace (READER_TRACE, askTrace)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE)
 import Core.Feat.Effect.Sleep (SLEEP)
 import Config.PublicConfig (READER_PUBLIC_CONFIG)
@@ -80,7 +81,7 @@ class
   where
   description :: String
 
-  handle :: ∀ fx. payload -> Run (PHANTOM_CHILD_CONSTRAINT cmd + EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + DOWNLOAD + UPLOAD + NEWSLETTER + RATE_LIMIT + CACHE + MAIL + READER_TRACE + GENERATE + SLEEP + READER_PUBLIC_CONFIG + fx) (Either TooMuchConcurrency (Result a))
+  handle :: ∀ fx. payload -> Run (PHANTOM_CHILD_CONSTRAINT cmd + EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + DOWNLOAD + UPLOAD + NEWSLETTER + RATE_LIMIT + CACHE + MAIL + READER_TRACE + EXCERPT + GENERATE + SLEEP + READER_PUBLIC_CONFIG + fx) (Either TooMuchConcurrency (Result a))
 
 defaultCheckLoadedEvents :: ∀ fx. Array LoadedEvent -> Run fx Ɩ
 defaultCheckLoadedEvents = κηι
@@ -99,7 +100,7 @@ defaultHandle
   -> (∀ fx'. state -> payload -> Run (EXCEPT_LOGIC + DOWNLOAD + UPLOAD + RATE_LIMIT + READER_TRACE + fx') (Array Event)) -- decide
   -> (∀ fx'. payload -> state -> Array Event -> Run (EXCEPT_LOGIC + DOWNLOAD + UPLOAD + fx') a) -- toResult
   -> payload
-  -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + DOWNLOAD + UPLOAD + NEWSLETTER + RATE_LIMIT + CACHE + MAIL + READER_TRACE + GENERATE + READER_PUBLIC_CONFIG + fx) (Either TooMuchConcurrency (Result a))
+  -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + DOWNLOAD + UPLOAD + NEWSLETTER + RATE_LIMIT + CACHE + MAIL + READER_TRACE + EXCERPT + GENERATE + READER_PUBLIC_CONFIG + fx) (Either TooMuchConcurrency (Result a))
 defaultHandle
   filter
   checkLoadedEvents

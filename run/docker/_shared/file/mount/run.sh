@@ -10,6 +10,9 @@ while true; do
     mkdir -p $dir/var/api/cache &>/dev/null
     echo "(re)Made $dir/var/api/cache if nil..."
 
+    mkdir -p $dir/var/api/proj &>/dev/null
+    echo "(re)Made $dir/var/api/proj if nil..."
+
     mkdir -p $dir/var/news/tmp &>/dev/null
     chmod 1777 $dir/var/news/tmp &>/dev/null
     echo "(re)Made $dir/var/news/tmp if nil..."

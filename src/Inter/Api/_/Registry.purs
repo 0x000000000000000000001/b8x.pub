@@ -45,7 +45,7 @@ import Node.HTTP.Types (IMServer, IncomingMessage, ServerResponse)
 import Node.Stream (dataHStr, end, endH, setEncoding, writeString)
 import Prim.Row as Row
 import Prim.RowList (class RowToList, Cons)
-import Util.Crypto.Hash (xxhash64)
+import Infra.Hash.Rust.Hash (xxhash64)
 import Util.I18n (Language(..), translate)
 import Util.Type.Row.Registry (class RegistryBuilder, buildRegistryFromRowList)
 import Util.Type.String.String (caseToKebab, caseToPascal)

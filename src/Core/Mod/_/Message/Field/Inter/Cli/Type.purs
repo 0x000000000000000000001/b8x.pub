@@ -4,6 +4,7 @@ import Config.PublicConfig (READER_PUBLIC_CONFIG)
 import Core.Event.EventStore (EVENT_STORE)
 import Core.Exception.Index (EXCEPT_LOGIC)
 import Core.Feat.Effect.Cache (CACHE)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE)
 import Core.Feat.Effect.Mail (MAIL)
 import Core.Feat.Effect.Newsletter (NEWSLETTER)
@@ -38,6 +39,7 @@ type BaseCliFx fx =
       + RATE_LIMIT
       + CACHE
       + MAIL
+      + EXCERPT
       + GENERATE
       + SLEEP
       + READER_TRACE

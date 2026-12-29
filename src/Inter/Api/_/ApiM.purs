@@ -8,6 +8,7 @@ import Core.Event.EventStore (EVENT_STORE)
 import Core.Exception.Index (EXCEPT_LOGIC, LogicException, runLogicExcept)
 import Core.Message.Command.Handle.Download (DOWNLOAD)
 import Core.Message.Command.Handle.Upload (UPLOAD)
+import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE, interpretGenerate)
 import Core.Feat.Effect.Sleep (SLEEP, interpretSleep)
 import Core.Message.Queue (QUEUE)
@@ -39,6 +40,7 @@ import Infra.RateLimit.Postgres.RateLimit (interpretRateLimit)
 import Infra.Mail.Mock.Mail (interpretMailWithMock)
 import Infra.Mail.Ses.Mail (interpretMail)
 import Infra.EventStore.Postgres.EventStore (interpretEventStore)
+import Infra.Excerpt.Go.Excerpt (interpretExcerpt)
 import Infra.Newsletter.Sendy (interpretNewsletter)
 import Infra.Queue.RabbitMq.Queue (interpretQueue)
 import Run (AFF, EFFECT, Run, runBaseAff')
@@ -48,6 +50,7 @@ import Util.Env (Env(..))
 type API =
   EVENT_STORE
     + QUEUE
+    + EXCERPT
     + GENERATE
     + SLEEP
     + DOWNLOAD
@@ -120,6 +123,7 @@ runApiM { postgresStoreClient, postgresEdgeClient, postgresStoreLockClient, rabb
     ▷ runSendyConfigReader (Just internalConfig.sendy)
     ▷ runMailchimpConfigReader (Just internalConfig.mailchimp)
     ▷ runPublicConfigReader publicConfig
+    ▷ interpretExcerpt
     ▷ interpretGenerate
     ▷ interpretSleep
     ▷ runTraceReader traceContext
@@ -143,3 +147,4 @@ complete { postgresStoreClient, postgresEdgeClient, postgresStoreLockClient, rab
   Postgres.closeClient postgresEdgeClient
   Postgres.closeClient postgresStoreLockClient
   RabbitMq.closeClient rabbitMqClient
+

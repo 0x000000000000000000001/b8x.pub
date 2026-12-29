@@ -1,5 +1,6 @@
-FROM golang:1.26-bookworm AS golang
+FROM golang:1.27-bookworm AS golang
 FROM rust:1.96.0-bookworm AS rust
+FROM python:3.13-slim-bookworm AS python
 FROM ${DOCKER_IMAGE_PREFIX}/${DOCKER_IMAGE_NODE}
 
 # Go
@@ -12,6 +13,16 @@ COPY --from=rust /usr/local/rustup /usr/local/rustup
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     PATH="/usr/local/cargo/bin:$${PATH}"
+
+# Python 3.13 (needed >= 3.12 by octopurs/pypurs for @Python workers)
+COPY --from=python /usr/local/bin/python3* /usr/local/bin/
+COPY --from=python /usr/local/bin/pip3* /usr/local/bin/
+COPY --from=python /usr/local/lib/libpython3* /usr/local/lib/
+COPY --from=python /usr/local/lib/python3.13 /usr/local/lib/python3.13
+COPY --from=python /usr/local/include/python3.13 /usr/local/include/python3.13
+RUN ldconfig && \
+    ln -sf /usr/local/bin/python3 /usr/local/bin/python && \
+    python3 --version
 
 # .NET 8
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y curl ca-certificates && \
@@ -33,6 +44,17 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y open
 # (e.g. for .lock compatibility between local and prod envs).
 RUN npm install -g purescript spago@$SPAGO_VERSION nodemon ulid
 ENV NODE_PATH=/usr/local/lib/node_modules
+
+# purjs (official JS compiler; native checksummed binary for linux/amd64 and linux/arm64)
+RUN curl -fsSL "https://raw.githubusercontent.com/0x000000000000000000001/purjs/v$PURJS_VERSION/install.sh" \
+    | sh -s -- --version "$PURJS_VERSION" --dir /usr/local/bin && \
+    purjs --version
+
+# octopurs (multi-tier polyglot PureScript compiler and PID 1 supervisor)
+RUN curl -fsSL "https://raw.githubusercontent.com/0x000000000000000000001/octopurs/v$OCTOPURS_VERSION/install.sh" \
+    | sh -s -- --version "$OCTOPURS_VERSION" --prefix /opt/octopurs && \
+    ln -sfn /opt/octopurs/bin/octopurs /usr/local/bin/octopurs && \
+    octopurs --version
 
 # PHP 8.4
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y apt-transport-https ca-certificates curl && \
@@ -56,3 +78,4 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y php-pear
     apt-get remove -y php-pear php8.4-dev make git libevent-dev libssl-dev && \
     apt-get autoremove -y && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
+
