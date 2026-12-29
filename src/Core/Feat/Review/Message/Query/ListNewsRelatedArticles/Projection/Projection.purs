@@ -47,7 +47,7 @@ import Core.Mod.Editor.Name.Name as EditorName
 import Core.Mod.Image.Image (Image)
 import Core.Mod.NewsTopic.Id.Id (NewsTopicId)
 import Core.Mod.NewsTopic.SearchInput.SearchInput as NewsTopicTitle
-import Core.Mod.Projection.Finder.Filter (class IsFilter, InnerWeightA, InnerWeightB, InnerWeightC, InnerWeightD, StrictlyEquals(..), StrictlyNotEquals(..), Weight, by, byMatches, compile)
+import Core.Mod.Projection.Finder.Filter (class IsFilter, InnerWeightA, InnerWeightB, InnerWeightC, InnerWeightD, StrictlyEquals(..), StrictlyNotEquals(..), Weight, by, byLexicalMatches, compile)
 import Core.Mod.Projection.Finder.Filter as Base
 import Core.Mod.Projection.Finder.Finder (Find, FindOpt, Page, findManyByKeys, findMany_, findOneBy, findOneByKey, findAll, parFindMany_)
 import Core.Mod.Projection.Finder.Sort (SortCriteria)
@@ -556,7 +556,7 @@ instance IsFilter ArticleFilter Article where
   compile _ (ArticleIsAddedToNewsRelatedBlacklist b) = by @"addedToNewsRelatedBlacklist" StrictlyEquals b
 
   compile e (ArticleMatches { query: searchString, weight: w }) =
-    byMatches
+    byLexicalMatches
       w
       defaultInnerWeightA
       defaultInnerWeightB

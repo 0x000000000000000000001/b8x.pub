@@ -10,9 +10,10 @@ import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Data.String as String
 import Effect (Effect)
-import Effect.Aff (Aff, delay, Milliseconds(..), forkAff, launchAff_, makeAff, nonCanceler)
+import Effect.Aff (Aff, Milliseconds(..), delay, forkAff, launchAff_, makeAff, nonCanceler, try)
 import Effect.Console (log)
 import Foreign.Object as Object
+import Infra.Embed.Embed (warmupEmbed)
 import Inter.Api.ApiM (Context)
 import Inter.Api.ApiM as ApiM
 import Inter.Api.Membership.Auth (handleRequestMagicLink, handleConsumeMagicLink, handleAuthRefresh, handleAuthLogout)
@@ -148,6 +149,14 @@ main = do
     ʌ $ _onSignal (show TERM) (launchAff_ $ gracefulShutdown $ "\nReceived " <> show TERM <> ".")
     ʌ $ _onSignal (show QUIT) (launchAff_ $ gracefulShutdown $ "\nReceived " <> show QUIT <> ".")
 
+    -- In production, warm up the ONNX embedding worker before binding TCP port 80
+    -- so Docker Swarm's /ping healthcheck only routes live traffic once semantic
+    -- search is hot in RAM (avoiding a ~5s cold-start spike on recycled replicas).
+    if publicConfig.env == Prod then
+      warmEmbed
+    else
+      ø $ forkAff warmEmbed
+
     ʌ
       $ listenTcp
           netServer
@@ -155,3 +164,10 @@ main = do
           , port: 80
           }
     ʌ $ log "Server now running..."
+  where
+  warmEmbed :: Aff Ɩ
+  warmEmbed = do
+    res <- try warmupEmbed
+    case res of
+      Left err -> ʌ $ log $ "Warning: embedding warmup skipped (" <> show err <> ")"
+      Right _ -> ʌ $ log "Embedding model warmed up."

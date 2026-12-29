@@ -39,7 +39,7 @@ import Infra.Client.RabbitMq.RabbitMq as RabbitMq
 import Infra.Client.Sendy (READER_SENDY_CONFIG, runSendyConfigReader)
 import Infra.Client.Mailchimp.Mailchimp (READER_MAILCHIMP_CONFIG, runMailchimpConfigReader)
 import Infra.EventStore.Postgres.EventStore (interpretEventStore)
-import Infra.Excerpt.Go.Excerpt (interpretExcerpt)
+import Infra.Excerpt.Excerpt (interpretExcerpt)
 import Infra.Mail.Mock.Mail (interpretMailWithMock)
 import Infra.Mail.Ses.Mail (interpretMail)
 import Infra.Newsletter.Sendy (interpretNewsletter)

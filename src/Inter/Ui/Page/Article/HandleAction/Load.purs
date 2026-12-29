@@ -251,12 +251,17 @@ load = do
             _ -> Nothing
 
         case resId of
-          Just id | titleStr /= "" -> do
+          Just id -> do
             ø $ fork $ command_ $ TrackArticleRead { id }
 
             modify_ (_relatedArticles .~ Loading)
             let
-              filter =
+              similarFilter =
+                (ArticleFilter.ArticleSimilarTo { id, weight: 1.0 })
+                  && (ArticleFilter.ArticleHasAtLeastOneIllustration true)
+                  && (ArticleFilter.ArticleHasNotId id)
+
+              lexicalFallbackFilter =
                 (ArticleFilter.ArticleMatches { query: titleStr, weight: 3.0 })
                   && (ArticleFilter.ArticleHasAtLeastOneIllustration true)
                   && (ArticleFilter.ArticleHasNotId id)
@@ -305,16 +310,33 @@ load = do
                 }
 
             ø $ fork $ do
+              -- Pure HNSW vector similarity (0 @Python calls on read); gracefully falls back
+              -- to lexical title matching if the article's embedding is not backfilled yet.
               relRes <- query $ SearchArticles
                 { sort: []
-                , filter: Just filter
+                , filter: Just similarFilter
                 , limit: BoundedLimit.make 12
                 , expectation: SlowerSomethingBetterThanQuickNothing
                 , after: Nothing
                 , needs
                 }
               case relRes of
-                Success { articles } -> modify_ (_relatedArticles .~ Success (map toUiSearchArticle articles))
+                Success { articles } | not (Array.null articles) ->
+                  modify_ (_relatedArticles .~ Success (map toUiSearchArticle articles))
+                Success _ | titleStr /= "" -> do
+                  fbRes <- query $ SearchArticles
+                    { sort: []
+                    , filter: Just lexicalFallbackFilter
+                    , limit: BoundedLimit.make 12
+                    , expectation: SlowerSomethingBetterThanQuickNothing
+                    , after: Nothing
+                    , needs
+                    }
+                  case fbRes of
+                    Success { articles } -> modify_ (_relatedArticles .~ Success (map toUiSearchArticle articles))
+                    _ -> modify_ (_relatedArticles .~ Failure "Could not load related articles")
+                Success { articles } ->
+                  modify_ (_relatedArticles .~ Success (map toUiSearchArticle articles))
                 _ -> modify_ (_relatedArticles .~ Failure "Could not load related articles")
 
             let

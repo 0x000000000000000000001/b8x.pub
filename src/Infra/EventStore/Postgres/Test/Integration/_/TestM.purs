@@ -36,7 +36,7 @@ import Infra.Client.RabbitMq.RabbitMq (READER_RABBIT_MQ_CLIENT, runRabbitMqClien
 import Infra.Client.RabbitMq.RabbitMq as RabbitMq
 import Infra.RateLimit.Postgres.RateLimit (interpretRateLimit)
 import Infra.EventStore.Postgres.EventStore (interpretEventStore)
-import Infra.Excerpt.Go.Excerpt (interpretExcerpt)
+import Infra.Excerpt.Excerpt (interpretExcerpt)
 import Run (AFF, EFFECT, Run, runBaseAff')
 import Type.Row (type (+))
 import Util.I18n (Language(..), translate)

@@ -133,13 +133,13 @@ findAll
 findAll = findMany_ (defaultFindOpt :: FindOpt (Filter value) Key value) >>= (η ◁ _.items)
 
 findManyBy
-  :: ∀ @value @field p singularName op fieldValue valueRecord indexes findEffSym syncEffSym centralValueRow fx (r :: Type) (n :: Type) (f :: Type) (i :: Type)
+  :: ∀ @value @field p singularName op fieldValue valueRecord indexes findEffSym syncEffSym centralValueRow fx (r :: Type) (n :: Type) (f :: Type) (i :: Type) (s :: Type)
    . IsProjection p _ _ _ syncEffSym (Record centralValueRow) _ _
   => IsPair _ value valueRecord indexes _ singularName _ findEffSym p
   => Row.Cons singularName value _ centralValueRow
   => Newtype value valueRecord
   => HasNestedKey valueRecord field fieldValue
-  => HasNestedKey indexes field (IndexNeeds r n f i fieldValue)
+  => HasNestedKey indexes field (IndexNeeds r n f i s fieldValue)
   => IsSymbol singularName
   => IsSymbol field
   => IsSymbol findEffSym
@@ -148,7 +148,7 @@ findManyBy
   => Row.Cons syncEffSym SyncProject _ fx
   => WriteForeign fieldValue
   => IsValidOp op fieldValue
-  => OpRequiresIndex op r n f i
+  => OpRequiresIndex op r n f i s
   => op
   -> fieldValue
   -> Limit Int
@@ -173,13 +173,13 @@ findOne
 findOne filter = findMany_ (defaultFindOpt { limit = Finite 1, filter = Just filter }) >>= (η ◁ head ◁ _.items)
 
 findOneBy
-  :: ∀ @value @field p syncEffSym singularName op fieldValue valueRecord indexes findEffSym centralValueRow fx (r :: Type) (n :: Type) (f :: Type) (i :: Type)
+  :: ∀ @value @field p syncEffSym singularName op fieldValue valueRecord indexes findEffSym centralValueRow fx (r :: Type) (n :: Type) (f :: Type) (i :: Type) (s :: Type)
    . IsProjection p _ _ _ syncEffSym (Record centralValueRow) _ _
   => IsPair _ value valueRecord indexes _ singularName _ findEffSym p
   => Row.Cons singularName value _ centralValueRow
   => Newtype value valueRecord
   => HasNestedKey valueRecord field fieldValue
-  => HasNestedKey indexes field (IndexNeeds r n f i fieldValue)
+  => HasNestedKey indexes field (IndexNeeds r n f i s fieldValue)
   => IsSymbol singularName
   => IsSymbol field
   => IsSymbol findEffSym
@@ -188,7 +188,7 @@ findOneBy
   => Row.Cons syncEffSym SyncProject _ fx
   => WriteForeign fieldValue
   => IsValidOp op fieldValue
-  => OpRequiresIndex op r n f i
+  => OpRequiresIndex op r n f i s
   => op
   -> fieldValue
   -> Run fx (Maybe value)

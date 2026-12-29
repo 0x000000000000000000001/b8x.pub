@@ -15,6 +15,7 @@ import Core.Feat.Review.Message.Query.SearchNewsTopics.SearchNewsTopics (searchN
 import Core.Message.Command.Handle.Handle (handleCommand_)
 import Core.Message.Query.Payload (Need(..))
 import Core.Message.Query.Result (Return(..))
+import Core.Mod.Article.Id.Id (ArticleId)
 import Core.Mod.Author.Id.Id (AuthorId)
 import Core.Mod.Url.Url as Url
 import Core.Mod.Book.Id.Id (BookId)
@@ -166,6 +167,56 @@ spec = before setupEntities $ describe fullModuleName do
     length res1 =? 1
 
     articleCapital =? (res1 !! 0 ?? (unwrap ▷ _.title ▷ toString) ⇔ "")
+
+  it "can find articles using semantic and hybrid search (ArticleSemanticMatches / ArticleHybridMatches)" \{ author, editor } -> do
+    phareBookId <- referenceBook author editor "L'Archipel des brumes" 2023
+    cuisineBookId <- referenceBook author editor "Huile d'olive et romarin" 2022
+
+    let
+      titleMer = "L'odyssée immobile"
+      titleCuisine = "Saveurs du bassin méditerranéen"
+
+    writeArticleWithLead author [ phareBookId ] titleMer
+      (Just "Un récit contemplatif sur l'isolement d'un gardien de phare face à l'océan Atlantique.")
+    writeArticleWithLead author [ cuisineBookId ] titleCuisine
+      (Just "Recettes ensoleillées autour des légumes rôtis, des épices levantines et des grandes tables partagées.")
+
+    -- Pure conceptual query with zero exact words from title/lead -> found via semantic HNSW
+    { items: semRes } <- findArticles (defaultFindOpt { filter = Just $ ArticleSemanticMatches { query: "roman sur la solitude en mer", weight: 1.0 }, limit = Finite 5, expectation = QuickNothingBetterThanSlowerSomething, after = noAfter, sort = noSort })
+    titleMer =? (semRes !! 0 ?? (unwrap ▷ _.title ▷ toString) ⇔ "")
+
+    -- Hybrid query finds conceptual match #1 AND exact/fuzzy lexical match #1
+    { items: hybConcept } <- findArticles (defaultFindOpt { filter = Just $ ArticleHybridMatches { query: "cuisine végétarienne du Moyen-Orient", weight: 1.0 }, limit = Finite 5, expectation = SlowerSomethingBetterThanQuickNothing, after = noAfter, sort = noSort })
+    titleCuisine =? (hybConcept !! 0 ?? (unwrap ▷ _.title ▷ toString) ⇔ "")
+
+    { items: hybTypo } <- findArticles (defaultFindOpt { filter = Just $ ArticleHybridMatches { query: "Archpel brumes", weight: 1.0 }, limit = Finite 5, expectation = SlowerSomethingBetterThanQuickNothing, after = noAfter, sort = noSort })
+    titleMer =? (hybTypo !! 0 ?? (unwrap ▷ _.title ▷ toString) ⇔ "")
+
+    -- Off-topic noise returns 0 hits (both pure semantic tolerant and hybrid strict)
+    { items: semNoise } <- findArticles (defaultFindOpt { filter = Just $ ArticleSemanticMatches { query: "vidange courroie distribution embrayage camionnette", weight: 1.0 }, limit = Finite 5, expectation = SlowerSomethingBetterThanQuickNothing, after = noAfter, sort = noSort })
+    length semNoise =? 0
+
+    { items: hybNoise } <- findArticles (defaultFindOpt { filter = Just $ ArticleHybridMatches { query: "vidange courroie distribution embrayage camionnette", weight: 1.0 }, limit = Finite 5, expectation = QuickNothingBetterThanSlowerSomething, after = noAfter, sort = noSort })
+    length hybNoise =? 0
+
+  it "can find similar articles via pure HNSW vector similarity (ArticleSimilarTo, 0 @Python on read)" \{ author, editor } -> do
+    algoBookId <- referenceBook author editor "La Servitude connectée" 2023
+    iaBookId <- referenceBook author editor "La Voix et le Code" 2024
+    cuisineBookId <- referenceBook author editor "Huile d'olive et romarin" 2022
+
+    algoId <- writeArticleWithLeadId author [ algoBookId ] "L'empire des algorithmes"
+      (Just "Un essai critique sur l'économie de l'attention, la marchandisation des données et l'automatisation du travail.")
+    _ <- writeArticleWithLeadId author [ iaBookId ] "Traduire à l'heure des machines"
+      (Just "Débat entre maisons d'édition, juristes du droit d'auteur et traducteurs littéraires face aux intelligences artificielles.")
+    _ <- writeArticleWithLeadId author [ cuisineBookId ] "Saveurs du bassin méditerranéen"
+      (Just "Recettes ensoleillées autour des légumes rôtis, des épices levantines et des grandes tables partagées.")
+
+    let
+      simFilter = (ArticleSimilarTo { id: algoId, weight: 1.0 }) && (ArticleHasNotId algoId)
+
+    { items: related } <- findArticles (defaultFindOpt { filter = Just simFilter, limit = Finite 5, expectation = SlowerSomethingBetterThanQuickNothing, after = noAfter, sort = noSort })
+    length related =? 2
+    "Traduire à l'heure des machines" =? (related !! 0 ?? (unwrap ▷ _.title ▷ toString) ⇔ "")
 
   it "can sort books by multiple criteria" \{ author, editor } -> do
     _ <- referenceBook author editor "Book B" 2000
@@ -656,7 +707,13 @@ referenceBook' :: AuthorId -> EditorId -> String -> TestM BookId
 referenceBook' author editor name = referenceBook author editor name 2000
 
 writeArticle :: AuthorId -> Array BookId -> String -> TestM Ɩ
-writeArticle authorId bookIds titleStr = do
+writeArticle authorId bookIds titleStr = writeArticleWithLead authorId bookIds titleStr Nothing
+
+writeArticleWithLead :: AuthorId -> Array BookId -> String -> Maybe String -> TestM Ɩ
+writeArticleWithLead authorId bookIds titleStr mLead = ø $ writeArticleWithLeadId authorId bookIds titleStr mLead
+
+writeArticleWithLeadId :: AuthorId -> Array BookId -> String -> Maybe String -> TestM ArticleId
+writeArticleWithLeadId authorId bookIds titleStr mLead = do
   articleId <- random
   legacyId <- random
 
@@ -667,7 +724,7 @@ writeArticle authorId bookIds titleStr = do
     , author: Just authorId
     , theme: Nothing
     , title: unsafeFromString titleStr
-    , lead: Nothing
+    , lead: mLead <#> unsafeFromString
     , notes: Nothing
     , sources: Nothing
     , content: Url.unsafeFromString "http://example.com/content.txt"
@@ -677,6 +734,8 @@ writeArticle authorId bookIds titleStr = do
     -- , profitable: true
     -- , magazineIssue: Nothing
     }
+
+  η articleId
 
 searchBooks :: String -> Expectation -> TestM (Array Book)
 searchBooks search expectation =

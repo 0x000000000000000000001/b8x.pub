@@ -1,11 +1,11 @@
-module Infra.Hash.Rust.Hash
+module Infra.Hash.Hash
   ( xxhash64
   ) where
 
 import Proem
 
 import Effect.Aff (Aff)
-import Infra.Hash.Rust.Native (_xxhash64)
+import Infra.Hash.Native (_xxhash64)
 import Octo (Rust)
 import Octo.Aff (callAff)
 

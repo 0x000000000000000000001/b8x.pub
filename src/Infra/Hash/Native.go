@@ -1,4 +1,4 @@
-package Infra_Hash_Rust_Native
+package Infra_Hash_Native
 
 import (
 	"strconv"

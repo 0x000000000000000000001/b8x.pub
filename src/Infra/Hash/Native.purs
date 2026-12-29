@@ -1,4 +1,4 @@
-module Infra.Hash.Rust.Native
+module Infra.Hash.Native
   ( _xxhash64
   ) where
 

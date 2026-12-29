@@ -16,11 +16,29 @@ generateTestDbNames = do
   let id = toLower (toString ulid)
   η { store: internalConfig.db.store.database <> "_test_" <> id, edge: internalConfig.db.edge.database <> "_test_" <> id }
 
+generateTestEdgeDbName :: ∀ m. MonadEffect m => m String
+generateTestEdgeDbName = do
+  ulid <- ʌ generateUlid
+  let id = toLower (toString ulid)
+  η $ internalConfig.db.edge.database <> "_test_" <> id
+
 viaRootDb :: DbSubConfig -> (PostgreSql.ConnectionPoolHandle -> Aff Ɩ) -> Aff Ɩ
 viaRootDb config =
   bracket
     (PostgreSql.createConnectionPoolHandle (config { host = config.directHost }))
     PostgreSql.closeHandle
+
+createTestEdgeDb :: DbSubConfig -> String -> Aff Ɩ
+createTestEdgeDb edgeConfig dbName =
+  when (dbName /= edgeConfig.database) do
+    viaRootDb edgeConfig \handle -> do
+      ø $ PostgreSql.query_ handle ("CREATE DATABASE " <> PostgreSql.escapeIdentifier dbName) []
+
+dropTestEdgeDb :: DbSubConfig -> String -> Aff Ɩ
+dropTestEdgeDb edgeConfig dbName =
+  when (dbName /= edgeConfig.database) do
+    viaRootDb edgeConfig \handle -> do
+      ø $ PostgreSql.query_ handle ("DROP DATABASE IF EXISTS " <> PostgreSql.escapeIdentifier dbName <> " WITH (FORCE)") []
 
 createTestDbs :: ∀ r. { store :: DbSubConfig, edge :: DbSubConfig | r } -> { store :: String, edge :: String } -> Aff Ɩ
 createTestDbs config dbNames = do

@@ -180,4 +180,8 @@ indexPaths singularType =
     , fullTextC: Array.fromFoldable $ Set.fromFoldable (Array.mapMaybe strip res.fullTextC)
     , fullTextD: Array.fromFoldable $ Set.fromFoldable (Array.mapMaybe strip res.fullTextD)
     , inverted: Array.fromFoldable $ Set.fromFoldable (Array.mapMaybe strip res.inverted)
+    , semanticA: Array.fromFoldable $ Set.fromFoldable (Array.mapMaybe strip res.semanticA)
+    , semanticB: Array.fromFoldable $ Set.fromFoldable (Array.mapMaybe strip res.semanticB)
+    , semanticC: Array.fromFoldable $ Set.fromFoldable (Array.mapMaybe strip res.semanticC)
+    , semanticD: Array.fromFoldable $ Set.fromFoldable (Array.mapMaybe strip res.semanticD)
     }

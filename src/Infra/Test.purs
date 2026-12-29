@@ -2,12 +2,14 @@ module Infra.Test where
 
 import Proem
 
+import Effect.Aff (Aff)
+import Infra.Embed.Test.Test as Embed
 import Infra.EventStore.Test as EventStore
 import Infra.Projection.Test as Projection
-import Effect.Aff (Aff)
 import Test.Spec (SpecT)
 
 spec :: SpecT Aff Ɩ Aff Ɩ
 spec = do
+  Embed.spec
   EventStore.spec
   Projection.spec

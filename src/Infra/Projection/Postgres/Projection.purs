@@ -31,6 +31,7 @@ import Infra.Client.Postgres.Postgres (READER_POSTGRES_EDGE_CLIENT, READER_POSTG
 import Infra.Client.Postgres.Postgres as Postgres
 import Node.FS.Aff as FS
 import Infra.Projection.CopyOnWrite (CopyOnWrite, ProjectionPersist(..), Value(..))
+import Infra.Projection.Postgres.Semantic (buildSemanticColumnSql, extractSemanticParts, hasSemanticPaths, resolvePassageEmbeddings, semanticCacheTableSql, semanticPartsHash)
 import Infra.Projection.Projector (modelHashDir, project_, projectionSchemaName, writeModelHashCacheMirror)
 import Prim.Row as Row
 import Prim.Symbol (class Append)
@@ -99,21 +100,63 @@ handleProjectionWriteCopyPersist (Persist next) = do
           Remote _ -> false
       )
 
+    -- Compute semantic parts + SHA-256 hash once per upsert key.
+    semanticPrepared = localValues # Array.mapMaybe \(Tuple key value) -> case value of
+      Local (Just value_) ->
+        let
+          innerKey = unwrap key
+          idxPaths = indexPaths @p innerKey.singularType
+        in
+          if hasSemanticPaths idxPaths then
+            let
+              parts = extractSemanticParts idxPaths (writeImpl value_)
+            in
+              semanticPartsHash parts <#> \h -> { key, doc: { hash: h, parts } }
+          else Nothing
+      _ -> Nothing
+
+    keyToSemanticHash = Map.fromFoldable (semanticPrepared <#> \p -> Tuple p.key p.doc.hash)
+    semanticDocs = semanticPrepared <#> _.doc
+
+  resolvedEmbeddings <-
+    if Array.null semanticDocs then η Map.empty
+    else do
+      resolved <- resolvePassageEmbeddings semanticDocs
+      η resolved.embeddings
+
   localValues # traverse_ \(Tuple key value) -> case value of
     Local (Just value_) -> do -- Upsert
       let
         innerKey = unwrap key
         tableName = innerKey.pluralType
+        idxPaths = indexPaths @p innerKey.singularType
+        usesSemantic = hasSemanticPaths idxPaths
 
         primaryKey = getPrimary key ??⇒ ""
         aliases = getAliases key
 
+        rawJson = writeImpl value_
+        normalizedValue = injectSearchOptimizedFields idxPaths rawJson
+
+        mEmbedding :: Maybe String
+        mEmbedding =
+          if not usesSemantic then Nothing
+          else Map.lookup key keyToSemanticHash >>= \h -> Map.lookup h resolvedEmbeddings
+
+        fullTable = Postgres.escapeIdentifier (projectionSchemaName @name) <> "." <> Postgres.escapeIdentifier (caseToSnake tableName)
+
         -- Note: A scalar JSONB value uniquely constrains null collisions on 'null'::jsonb effectively.
-        sql = "INSERT INTO " <> Postgres.escapeIdentifier (projectionSchemaName @name) <> "." <> Postgres.escapeIdentifier (caseToSnake tableName) <> " (key, key_aliases, value) VALUES ($1, $2, $3) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, key_aliases = EXCLUDED.key_aliases, updated_at = (NOW() AT TIME ZONE 'UTC') RETURNING EXTRACT(EPOCH FROM updated_at)::varchar AS updated_at"
+        sql =
+          if usesSemantic then
+            "INSERT INTO " <> fullTable <> " (key, key_aliases, value, value_embedding) VALUES ($1, $2, $3, $4::halfvec) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, key_aliases = EXCLUDED.key_aliases, value_embedding = EXCLUDED.value_embedding, updated_at = (NOW() AT TIME ZONE 'UTC') RETURNING EXTRACT(EPOCH FROM updated_at)::varchar AS updated_at"
+          else
+            "INSERT INTO " <> fullTable <> " (key, key_aliases, value) VALUES ($1, $2, $3) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, key_aliases = EXCLUDED.key_aliases, updated_at = (NOW() AT TIME ZONE 'UTC') RETURNING EXTRACT(EPOCH FROM updated_at)::varchar AS updated_at"
 
-        normalizedValue = injectSearchOptimizedFields (indexPaths @p innerKey.singularType) (writeImpl value_)
-
-        params = [ writeImpl primaryKey, writeImpl aliases, normalizedValue ]
+        params =
+          if usesSemantic then
+            [ writeImpl primaryKey, writeImpl aliases, normalizedValue, writeImpl mEmbedding ]
+          else
+            [ writeImpl primaryKey, writeImpl aliases, normalizedValue ]
 
       rows <- queryWithRetry @p innerKey.singularType tableName sql params
 
@@ -253,10 +296,10 @@ tableCreationSql schemaNameRaw tableNameRaw indexPaths =
       CREATE EXTENSION IF NOT EXISTS unaccent;
       CREATE EXTENSION IF NOT EXISTS vector;
 
-      CREATE SCHEMA IF NOT EXISTS fts;
+      CREATE SCHEMA IF NOT EXISTS search;
 
       -- Centralized Text Normalization
-      CREATE OR REPLACE FUNCTION fts.normalize(w text) RETURNS text AS $$
+      CREATE OR REPLACE FUNCTION search.normalize(w text) RETURNS text AS $$
       BEGIN
           RETURN unaccent(lower(w));
       END;
@@ -282,7 +325,7 @@ tableCreationSql schemaNameRaw tableNameRaw indexPaths =
       CREATE INDEX IF NOT EXISTS idx_$sanitizedSchemaName_fts_word_couples_doc_count ON $escapedSchemaName.fts_word_couples (doc_count);
 
       -- FTS Dictionary Candidates Extraction
-      CREATE OR REPLACE FUNCTION fts.find_candidates(schema_name text, w text) RETURNS text[] AS $$
+      CREATE OR REPLACE FUNCTION search.find_candidates(schema_name text, w text) RETURNS text[] AS $$
       DECLARE
           candidates text[];
           w_arr text[];
@@ -330,7 +373,7 @@ tableCreationSql schemaNameRaw tableNameRaw indexPaths =
       $$ LANGUAGE plpgsql STABLE;
 
       -- FTS Dictionary Query Expansion
-      CREATE OR REPLACE FUNCTION fts.expand_query(schema_name text, search_query text, quick_nothing_better_than_slower_something boolean DEFAULT false) RETURNS tsquery AS $$
+      CREATE OR REPLACE FUNCTION search.expand_query(schema_name text, search_query text, quick_nothing_better_than_slower_something boolean DEFAULT false) RETURNS tsquery AS $$
       DECLARE
           words text[];
           clauses text[] := ARRAY[]::text[];
@@ -352,7 +395,7 @@ tableCreationSql schemaNameRaw tableNameRaw indexPaths =
               w := words[i];
               IF w = '' THEN CONTINUE; END IF;
               
-              w := fts.normalize(w);
+              w := search.normalize(w);
               
               IF w IN ($frenchStopWords) OR length(to_tsvector('french'::regconfig, w)) = 0 THEN
                   CONTINUE;
@@ -363,7 +406,7 @@ tableCreationSql schemaNameRaw tableNameRaw indexPaths =
               IF word_exists THEN
                   candidates := ARRAY[w];
               ELSE
-                  candidates := fts.find_candidates(schema_name, w);
+                  candidates := search.find_candidates(schema_name, w);
               END IF;
               
               single_clause := '';
@@ -508,10 +551,10 @@ tableCreationSql schemaNameRaw tableNameRaw indexPaths =
             END IF;
 
             IF TG_OP = 'INSERT' OR TG_OP = 'UPDATE' THEN
-                new_arr := regexp_split_to_array(fts.normalize(coalesce(NEW.value$rawNormalizedJsonPath, '')), '[^a-z0-9]+');
+                new_arr := regexp_split_to_array(search.normalize(coalesce(NEW.value$rawNormalizedJsonPath, '')), '[^a-z0-9]+');
             END IF;
             IF TG_OP = 'DELETE' OR TG_OP = 'UPDATE' THEN
-                old_arr := regexp_split_to_array(fts.normalize(coalesce(OLD.value$rawNormalizedJsonPath, '')), '[^a-z0-9]+');
+                old_arr := regexp_split_to_array(search.normalize(coalesce(OLD.value$rawNormalizedJsonPath, '')), '[^a-z0-9]+');
             END IF;
 
             IF TG_OP = 'INSERT' THEN
@@ -671,8 +714,10 @@ tableCreationSql schemaNameRaw tableNameRaw indexPaths =
     normSql = indexPaths.normalized # map buildNorm # String.joinWith ""
     tsSql = allFullText # map buildTs # String.joinWith ""
     globalTsSql = buildGlobalTs indexPaths
+    semanticSql = buildSemanticColumnSql sanitizedSchemaName sanitizedTableName fullTableName indexPaths
+    cacheSql = if hasSemanticPaths indexPaths then semanticCacheTableSql else ""
   in
-    baseSql <> "\n" <> rawSql <> normSql <> tsSql <> globalTsSql
+    baseSql <> "\n" <> cacheSql <> "\n" <> rawSql <> normSql <> tsSql <> globalTsSql <> semanticSql
 
 injectSearchOptimizedFields :: IndexPaths -> Foreign -> Foreign
 injectSearchOptimizedFields indexPaths json =

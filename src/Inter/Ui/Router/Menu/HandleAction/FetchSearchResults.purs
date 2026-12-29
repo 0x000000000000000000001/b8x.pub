@@ -1,4 +1,10 @@
-module Inter.Ui.Router.Menu.HandleAction.FetchSearchResults (fetchSearchResults, nextSearchPage, previousSearchPage) where
+module Inter.Ui.Router.Menu.HandleAction.FetchSearchResults
+  ( buildSearchMatchFilter
+  , fetchSearchResults
+  , minSemanticQueryLength
+  , nextSearchPage
+  , previousSearchPage
+  ) where
 
 import Core.Mod.Article.Content.Excerpt.CutStrategy (CutStrategy(..), Suffix(..), SuffixValue(..))
 import Proem hiding (top, div)
@@ -43,6 +49,37 @@ import Util.Html.Clean.Render.Render (sanitizeHtml)
 import Data.Newtype (unwrap)
 import Inter.Ui.Capability.ArticleCache.ArticleCache (extractRequiredCacheValue, extractOptionalCacheValue)
 
+minSemanticQueryLength :: Int
+minSemanticQueryLength = 4
+
+-- | Select the article text-match filter for a search input:
+-- | - Short keystrokes (< 4 chars): lexical only (instant, avoids @Python on partial typing).
+-- | - Normal queries (>= 4 chars): transparent hybrid (lexical RUM + semantic HNSW).
+-- | - Optional dev A/B prefixes (`lex:` / `sem:`) force pure lexical or pure semantic mode.
+buildSearchMatchFilter :: String -> { queryText :: String, filter :: ArticleFilter.ArticleFilter }
+buildSearchMatchFilter rawInput =
+  let
+    trimmed = String.trim rawInput
+  in
+    case String.stripPrefix (String.Pattern "lex:") trimmed of
+      Just rest ->
+        let
+          q = String.trim rest
+        in
+          { queryText: q, filter: ArticleFilter.ArticleMatches { query: q, weight: 1.0 } }
+      Nothing ->
+        case String.stripPrefix (String.Pattern "sem:") trimmed of
+          Just rest ->
+            let
+              q = String.trim rest
+            in
+              { queryText: q, filter: ArticleFilter.ArticleSemanticMatches { query: q, weight: 1.0 } }
+          Nothing ->
+            if String.length trimmed < minSemanticQueryLength then
+              { queryText: trimmed, filter: ArticleFilter.ArticleMatches { query: rawInput, weight: 1.0 } }
+            else
+              { queryText: trimmed, filter: ArticleFilter.ArticleHybridMatches { query: trimmed, weight: 1.0 } }
+
 fetchSearchResults :: MenuM Ɩ
 fetchSearchResults = do
   modify_ (_search ◁ _pagination .~ FetchingFirstPage)
@@ -86,8 +123,10 @@ fetchSearchResults = do
               )
       _ -> []
 
+    { queryText, filter: matchFilter } = buildSearchMatchFilter value
+
     excerptSearches =
-      tokenize value
+      tokenize queryText
         # Array.mapMaybe
             ( case _ of
                 Word w -> Just (normalizeWord w)
@@ -153,13 +192,13 @@ fetchSearchResults = do
           let
             f = ArticleFilter.ArticleBookAuthorHasId (authorId)
           in
-            if String.trim value == "" then f else (ArticleFilter.ArticleMatches { query: value, weight: 1.0 }) && f
+            if queryText == "" then f else matchFilter && f
         Just { id: authorId, ofBook: false } ->
           let
             f = ArticleFilter.ArticleAuthorHasId (authorId)
           in
-            if String.trim value == "" then f else (ArticleFilter.ArticleMatches { query: value, weight: 1.0 }) && f
-        _ -> ArticleFilter.ArticleMatches { query: value, weight: 1.0 }
+            if queryText == "" then f else matchFilter && f
+        _ -> matchFilter
 
       toHtml menuId a =
         { html: item menuId (extractThumb a) normSearches a
@@ -233,7 +272,14 @@ fetchSearchResults = do
                   Just { head, tail } -> Just $ Array.foldl (\acc id -> acc && (ArticleFilter.ArticleHasNotId id)) (ArticleFilter.ArticleHasNotId head) tail
 
                 filter3 = case authorFilterState of
-                  Just { id: authorId } ->
+                  Just { id: authorId, ofBook: true } ->
+                    let
+                      authFilter = ArticleFilter.ArticleBookAuthorHasId (authorId)
+                    in
+                      case exclusionFilter of
+                        Just ex -> Just (authFilter && ex)
+                        Nothing -> Just authFilter
+                  Just { id: authorId, ofBook: false } ->
                     let
                       authFilter = ArticleFilter.ArticleAuthorHasId (authorId)
                     in
@@ -365,7 +411,7 @@ nextSearchPage = do
                 Just item -> item.id
                 Nothing -> Nothing
                 
-              value = String.trim searchQuery
+              value = (buildSearchMatchFilter searchQuery).queryText
               
               articleAuthorTokens = case authorFilterState of
                 Just { name, ofBook: false } ->

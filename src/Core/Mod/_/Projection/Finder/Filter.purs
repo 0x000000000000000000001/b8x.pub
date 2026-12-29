@@ -23,7 +23,9 @@ module Core.Mod.Projection.Finder.Filter
   , false_
   , true_
   , byKey
-  , byMatches
+  , byLexicalMatches
+  , bySemanticMatches
+  , bySimilarToKey
   , byType
   , class IsFilter
   , class IsOp
@@ -46,7 +48,7 @@ import Proem
 
 import Core.Mod.Projection.Finder.Expectation.Expectation (Expectation)
 import Core.Mod.Projection.Pair (Key, class IsPair, persistenceKeyFromKey)
-import Core.Mod.Projection.SearchIndex (IndexNeeds, Yes, YesWithWeightA, YesWithWeightB, YesWithWeightC, YesWithWeightD)
+import Core.Mod.Projection.SearchIndex (class HasSemanticIndex, IndexNeeds, Yes, YesWithWeightA, YesWithWeightB, YesWithWeightC, YesWithWeightD)
 import Core.Mod.Time.Instant as Time
 import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe(..))
@@ -168,19 +170,19 @@ instance IsValidOp LessThan Number
 instance IsValidOp GreaterThan Time.Instant
 instance IsValidOp LessThan Time.Instant
 
-class OpRequiresIndex (op :: Type) (r :: Type) (n :: Type) (f :: Type) (i :: Type)
+class OpRequiresIndex (op :: Type) (r :: Type) (n :: Type) (f :: Type) (i :: Type) (s :: Type)
 
-instance OpRequiresIndex StrictlyEquals Yes n f i
-instance OpRequiresIndex StrictlyNotEquals Yes n f i
-instance OpRequiresIndex Exists Yes n f i
-instance OpRequiresIndex EqualsUpToNormalization r Yes f i
-instance OpRequiresIndex Matches r n YesWithWeightA i
-instance OpRequiresIndex Matches r n YesWithWeightB i
-instance OpRequiresIndex Matches r n YesWithWeightC i
-instance OpRequiresIndex Matches r n YesWithWeightD i
-instance OpRequiresIndex Contains r n f Yes
-instance OpRequiresIndex GreaterThan Yes n f i
-instance OpRequiresIndex LessThan Yes n f i
+instance OpRequiresIndex StrictlyEquals Yes n f i s
+instance OpRequiresIndex StrictlyNotEquals Yes n f i s
+instance OpRequiresIndex Exists Yes n f i s
+instance OpRequiresIndex EqualsUpToNormalization r Yes f i s
+instance OpRequiresIndex Matches r n YesWithWeightA i s
+instance OpRequiresIndex Matches r n YesWithWeightB i s
+instance OpRequiresIndex Matches r n YesWithWeightC i s
+instance OpRequiresIndex Matches r n YesWithWeightD i s
+instance OpRequiresIndex Contains r n f Yes s
+instance OpRequiresIndex GreaterThan Yes n f i s
+instance OpRequiresIndex LessThan Yes n f i s
 
 -- | Foreign acts here as a closed "Any", universal primitive type for data transport.
 -- | This does not enforce a serialization format.
@@ -189,7 +191,9 @@ data Filter (value :: Type)
   = ByKey Key
   | ByType Type_
   | ByValuePair Path_ Op Value_
-  | ByValueMatches Weight { a :: InnerWeightA, b :: InnerWeightB, c :: InnerWeightC, d :: InnerWeightD, e :: Expectation, val :: String }
+  | ByValueLexicalMatches Weight { a :: InnerWeightA, b :: InnerWeightB, c :: InnerWeightC, d :: InnerWeightD, e :: Expectation, val :: String }
+  | ByValueSemanticMatches Weight { e :: Expectation, val :: String }
+  | ByValueSimilarToKey Weight { e :: Expectation, key :: Key }
   | And (Filter value) (Filter value)
   | Or (Filter value) (Filter value)
   | Not (Filter value)
@@ -217,17 +221,17 @@ defaultLimit :: Limit Int
 defaultLimit = Finite defaultLimit_
 
 by
-  :: ∀ @field @value op singularName fieldValue valueRecord indexes r n f i
+  :: ∀ @field @value op singularName fieldValue valueRecord indexes r n f i s
    . IsPair _ value valueRecord indexes _ singularName _ _ _
   => Newtype value valueRecord
   => HasNestedKey valueRecord field fieldValue
-  => HasNestedKey indexes field (IndexNeeds r n f i fieldValue)
+  => HasNestedKey indexes field (IndexNeeds r n f i s fieldValue)
   => IsSymbol singularName
   => IsSymbol field
   => WriteForeign fieldValue
   => ReadForeign value
   => IsValidOp op fieldValue
-  => OpRequiresIndex op r n f i
+  => OpRequiresIndex op r n f i s
   => op
   -> fieldValue
   -> Filter value
@@ -236,11 +240,11 @@ by op val =
     (ByValuePair (String.split (String.Pattern ".") (ᴠ @field)) (toOp op) (val # writeImpl))
 
 byExists
-  :: ∀ @field @value singularName fieldValue valueRecord indexes r n f i
+  :: ∀ @field @value singularName fieldValue valueRecord indexes r n f i s
    . IsPair _ value valueRecord indexes _ singularName _ _ _
   => Newtype value valueRecord
   => HasNestedKey valueRecord field fieldValue
-  => HasNestedKey indexes field (IndexNeeds r n f i fieldValue)
+  => HasNestedKey indexes field (IndexNeeds r n f i s fieldValue)
   => IsSymbol singularName
   => IsSymbol field
   => Filter value
@@ -248,7 +252,7 @@ byExists =
   And (byType @value)
     (ByValuePair (String.split (String.Pattern ".") (ᴠ @field)) Exists_ (Foreign.unsafeToForeign false))
 
-byMatches
+byLexicalMatches
   :: ∀ @value singularName
    . IsPair _ value _ _ _ singularName _ _ _
   => IsSymbol singularName
@@ -260,9 +264,36 @@ byMatches
   -> Expectation
   -> String
   -> Filter value
-byMatches w a b c d e val =
+byLexicalMatches w a b c d e val =
   And (byType @value)
-    (ByValueMatches w { a, b, c, d, e, val })
+    (ByValueLexicalMatches w { a, b, c, d, e, val })
+
+bySemanticMatches
+  :: ∀ @value singularName indexes
+   . IsPair _ value _ indexes _ singularName _ _ _
+  => HasSemanticIndex indexes
+  => IsSymbol singularName
+  => Weight
+  -> Expectation
+  -> String
+  -> Filter value
+bySemanticMatches w e val =
+  And (byType @value)
+    (ByValueSemanticMatches w { e, val })
+
+bySimilarToKey
+  :: ∀ @value key singularName pluralName indexes
+   . IsPair key value _ indexes _ singularName pluralName _ _
+  => HasSemanticIndex indexes
+  => IsSymbol singularName
+  => IsSymbol pluralName
+  => Weight
+  -> Expectation
+  -> key
+  -> Filter value
+bySimilarToKey w e key =
+  And (byType @value)
+    (ByValueSimilarToKey w { e, key: persistenceKeyFromKey key })
 
 byKey
   :: ∀ key value singularName pluralName
@@ -295,6 +326,8 @@ fold
   -> (Type_ -> a)
   -> (Path_ -> Op -> Value_ -> a)
   -> (Weight -> InnerWeightA -> InnerWeightB -> InnerWeightC -> InnerWeightD -> Expectation -> String -> a)
+  -> (Weight -> Expectation -> String -> a)
+  -> (Weight -> Expectation -> Key -> a)
   -> (Unit -> a)
   -> (Unit -> a)
   -> (a -> a -> a)
@@ -302,35 +335,39 @@ fold
   -> (a -> a)
   -> Filter value
   -> a
-fold onByKey onByType onByValuePair onByValueMatches onTrue onFalse onAnd onOr onNot filter = case filter of
+fold onByKey onByType onByValuePair onByValueLexicalMatches onByValueSemanticMatches onByValueSimilarToKey onTrue onFalse onAnd onOr onNot filter = case filter of
   ByKey key -> onByKey key
   ByType type_ -> onByType type_
   ByValuePair path op value -> onByValuePair path op value
-  ByValueMatches w r -> onByValueMatches w r.a r.b r.c r.d r.e r.val
+  ByValueLexicalMatches w r -> onByValueLexicalMatches w r.a r.b r.c r.d r.e r.val
+  ByValueSemanticMatches w r -> onByValueSemanticMatches w r.e r.val
+  ByValueSimilarToKey w r -> onByValueSimilarToKey w r.e r.key
   True -> onTrue unit
   False -> onFalse unit
   And f1 f2 ->
     let
-      x = fold onByKey onByType onByValuePair onByValueMatches onTrue onFalse onAnd onOr onNot f1
-      y = fold onByKey onByType onByValuePair onByValueMatches onTrue onFalse onAnd onOr onNot f2
+      x = fold onByKey onByType onByValuePair onByValueLexicalMatches onByValueSemanticMatches onByValueSimilarToKey onTrue onFalse onAnd onOr onNot f1
+      y = fold onByKey onByType onByValuePair onByValueLexicalMatches onByValueSemanticMatches onByValueSimilarToKey onTrue onFalse onAnd onOr onNot f2
     in
       onAnd x y
   Or f1 f2 ->
     let
-      x = fold onByKey onByType onByValuePair onByValueMatches onTrue onFalse onAnd onOr onNot f1
-      y = fold onByKey onByType onByValuePair onByValueMatches onTrue onFalse onAnd onOr onNot f2
+      x = fold onByKey onByType onByValuePair onByValueLexicalMatches onByValueSemanticMatches onByValueSimilarToKey onTrue onFalse onAnd onOr onNot f1
+      y = fold onByKey onByType onByValuePair onByValueLexicalMatches onByValueSemanticMatches onByValueSimilarToKey onTrue onFalse onAnd onOr onNot f2
     in
       onOr x y
   Not f1 ->
     let
-      x = fold onByKey onByType onByValuePair onByValueMatches onTrue onFalse onAnd onOr onNot f1
+      x = fold onByKey onByType onByValuePair onByValueLexicalMatches onByValueSemanticMatches onByValueSimilarToKey onTrue onFalse onAnd onOr onNot f1
     in
       onNot x
 
 mapExpectation :: ∀ value. (Expectation -> Expectation) -> Filter value -> Filter value
 mapExpectation f filter = case filter of
   ByValuePair path (Matches_ r) value -> ByValuePair path (Matches_ r { expectation = f r.expectation }) value
-  ByValueMatches w r -> ByValueMatches w r { e = f r.e }
+  ByValueLexicalMatches w r -> ByValueLexicalMatches w r { e = f r.e }
+  ByValueSemanticMatches w r -> ByValueSemanticMatches w r { e = f r.e }
+  ByValueSimilarToKey w r -> ByValueSimilarToKey w r { e = f r.e }
   And f1 f2 -> And (mapExpectation f f1) (mapExpectation f f2)
   Or f1 f2 -> Or (mapExpectation f f1) (mapExpectation f f2)
   Not f1 -> Not (mapExpectation f f1)

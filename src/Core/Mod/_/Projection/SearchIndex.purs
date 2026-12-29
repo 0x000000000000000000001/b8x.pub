@@ -23,6 +23,10 @@ type IndexPaths =
   , fullTextC :: Array Path
   , fullTextD :: Array Path
   , inverted :: Array Path
+  , semanticA :: Array Path
+  , semanticB :: Array Path
+  , semanticC :: Array Path
+  , semanticD :: Array Path
   }
 
 data Yes
@@ -33,34 +37,56 @@ data YesWithWeightB
 data YesWithWeightC
 data YesWithWeightD
 
+type SemanticA = YesWithWeightA
+type SemanticB = YesWithWeightB
+type SemanticC = YesWithWeightC
+type SemanticD = YesWithWeightD
+
 data FtsWeight = A | B | C | D
 
 derive instance Eq FtsWeight
 
-type RawIndexOnly a = IndexNeeds Yes No No No a
-type InvertedIndexOnly a = IndexNeeds No No No Yes a
+type RawIndexOnly a = IndexNeeds Yes No No No No a
+type InvertedIndexOnly a = IndexNeeds No No No Yes No a
 
-type EveryTextIndexesWithWeightA a = IndexNeeds Yes Yes YesWithWeightA No a
-type EveryTextIndexesWithWeightB a = IndexNeeds Yes Yes YesWithWeightB No a
-type EveryTextIndexesWithWeightC a = IndexNeeds Yes Yes YesWithWeightC No a
-type EveryTextIndexesWithWeightD a = IndexNeeds Yes Yes YesWithWeightD No a
+type EveryTextIndexesWithWeightA a = IndexNeeds Yes Yes YesWithWeightA No No a
+type EveryTextIndexesWithWeightB a = IndexNeeds Yes Yes YesWithWeightB No No a
+type EveryTextIndexesWithWeightC a = IndexNeeds Yes Yes YesWithWeightC No No a
+type EveryTextIndexesWithWeightD a = IndexNeeds Yes Yes YesWithWeightD No No a
 
-type FullTextIndexOnlyA a = IndexNeeds No No YesWithWeightA No a
-type FullTextIndexOnlyB a = IndexNeeds No No YesWithWeightB No a
-type FullTextIndexOnlyC a = IndexNeeds No No YesWithWeightC No a
-type FullTextIndexOnlyD a = IndexNeeds No No YesWithWeightD No a
+type FullTextIndexOnlyA a = IndexNeeds No No YesWithWeightA No No a
+type FullTextIndexOnlyB a = IndexNeeds No No YesWithWeightB No No a
+type FullTextIndexOnlyC a = IndexNeeds No No YesWithWeightC No No a
+type FullTextIndexOnlyD a = IndexNeeds No No YesWithWeightD No No a
+
+type EveryTextWithA s a = IndexNeeds Yes Yes YesWithWeightA No s a
+type EveryTextWithB s a = IndexNeeds Yes Yes YesWithWeightB No s a
+type EveryTextWithC s a = IndexNeeds Yes Yes YesWithWeightC No s a
+type EveryTextWithD s a = IndexNeeds Yes Yes YesWithWeightD No s a
+
+type FullTextOnlyA s a = IndexNeeds No No YesWithWeightA No s a
+type FullTextOnlyB s a = IndexNeeds No No YesWithWeightB No s a
+type FullTextOnlyC s a = IndexNeeds No No YesWithWeightC No s a
+type FullTextOnlyD s a = IndexNeeds No No YesWithWeightD No s a
+
+type SemanticIndexOnlyA a = IndexNeeds No No No No YesWithWeightA a
+type SemanticIndexOnlyB a = IndexNeeds No No No No YesWithWeightB a
+type SemanticIndexOnlyC a = IndexNeeds No No No No YesWithWeightC a
+type SemanticIndexOnlyD a = IndexNeeds No No No No YesWithWeightD a
 
 newtype IndexNeeds
   (r :: Type) -- raw
   (n :: Type) -- normalized
   (f :: Type) -- full text search
   (i :: Type) -- inverted
+  (s :: Type) -- semantic (vector embedding)
   (a :: Type) =
   IndexNeeds
     { raw :: Boolean
     , normalized :: Boolean
     , fullText :: Maybe FtsWeight
     , inverted :: Boolean
+    , semantic :: Maybe FtsWeight
     }
 
 class IsScalar (a :: Type)
@@ -87,6 +113,7 @@ rawIndexOnly = IndexNeeds
   , normalized: false
   , fullText: Nothing
   , inverted: false
+  , semantic: Nothing
   }
 
 invertedIndexOnly :: ∀ a. IsInverted a => InvertedIndexOnly a
@@ -95,6 +122,7 @@ invertedIndexOnly = IndexNeeds
   , normalized: false
   , fullText: Nothing
   , inverted: true
+  , semantic: Nothing
   }
 
 everyTextIndexesWithWeightA :: ∀ a. IsText a => EveryTextIndexesWithWeightA a
@@ -103,6 +131,7 @@ everyTextIndexesWithWeightA = IndexNeeds
   , normalized: true
   , fullText: Just A
   , inverted: false
+  , semantic: Nothing
   }
 
 everyTextIndexesWithWeightB :: ∀ a. IsText a => EveryTextIndexesWithWeightB a
@@ -111,6 +140,7 @@ everyTextIndexesWithWeightB = IndexNeeds
   , normalized: true
   , fullText: Just B
   , inverted: false
+  , semantic: Nothing
   }
 
 everyTextIndexesWithWeightC :: ∀ a. IsText a => EveryTextIndexesWithWeightC a
@@ -119,6 +149,7 @@ everyTextIndexesWithWeightC = IndexNeeds
   , normalized: true
   , fullText: Just C
   , inverted: false
+  , semantic: Nothing
   }
 
 everyTextIndexesWithWeightD :: ∀ a. IsText a => EveryTextIndexesWithWeightD a
@@ -127,6 +158,7 @@ everyTextIndexesWithWeightD = IndexNeeds
   , normalized: true
   , fullText: Just D
   , inverted: false
+  , semantic: Nothing
   }
 
 fullTextIndexOnlyWithWeightA :: ∀ a. IsText a => FullTextIndexOnlyA a
@@ -135,6 +167,7 @@ fullTextIndexOnlyWithWeightA = IndexNeeds
   , normalized: false
   , fullText: Just A
   , inverted: false
+  , semantic: Nothing
   }
 
 fullTextIndexOnlyWithWeightB :: ∀ a. IsText a => FullTextIndexOnlyB a
@@ -143,6 +176,7 @@ fullTextIndexOnlyWithWeightB = IndexNeeds
   , normalized: false
   , fullText: Just B
   , inverted: false
+  , semantic: Nothing
   }
 
 fullTextIndexOnlyWithWeightC :: ∀ a. IsText a => FullTextIndexOnlyC a
@@ -151,6 +185,7 @@ fullTextIndexOnlyWithWeightC = IndexNeeds
   , normalized: false
   , fullText: Just C
   , inverted: false
+  , semantic: Nothing
   }
 
 fullTextIndexOnlyWithWeightD :: ∀ a. IsText a => FullTextIndexOnlyD a
@@ -159,12 +194,86 @@ fullTextIndexOnlyWithWeightD = IndexNeeds
   , normalized: false
   , fullText: Just D
   , inverted: false
+  , semantic: Nothing
   }
+
+semanticIndexOnlyWithWeightA :: ∀ a. IsText a => SemanticIndexOnlyA a
+semanticIndexOnlyWithWeightA = IndexNeeds
+  { raw: false
+  , normalized: false
+  , fullText: Nothing
+  , inverted: false
+  , semantic: Just A
+  }
+
+semanticIndexOnlyWithWeightB :: ∀ a. IsText a => SemanticIndexOnlyB a
+semanticIndexOnlyWithWeightB = IndexNeeds
+  { raw: false
+  , normalized: false
+  , fullText: Nothing
+  , inverted: false
+  , semantic: Just B
+  }
+
+semanticIndexOnlyWithWeightC :: ∀ a. IsText a => SemanticIndexOnlyC a
+semanticIndexOnlyWithWeightC = IndexNeeds
+  { raw: false
+  , normalized: false
+  , fullText: Nothing
+  , inverted: false
+  , semantic: Just C
+  }
+
+semanticIndexOnlyWithWeightD :: ∀ a. IsText a => SemanticIndexOnlyD a
+semanticIndexOnlyWithWeightD = IndexNeeds
+  { raw: false
+  , normalized: false
+  , fullText: Nothing
+  , inverted: false
+  , semantic: Just D
+  }
+
+withSemanticA :: ∀ r n f i a. IsText a => IndexNeeds r n f i No a -> IndexNeeds r n f i YesWithWeightA a
+withSemanticA (IndexNeeds cfg) = IndexNeeds (cfg { semantic = Just A })
+
+withSemanticB :: ∀ r n f i a. IsText a => IndexNeeds r n f i No a -> IndexNeeds r n f i YesWithWeightB a
+withSemanticB (IndexNeeds cfg) = IndexNeeds (cfg { semantic = Just B })
+
+withSemanticC :: ∀ r n f i a. IsText a => IndexNeeds r n f i No a -> IndexNeeds r n f i YesWithWeightC a
+withSemanticC (IndexNeeds cfg) = IndexNeeds (cfg { semantic = Just C })
+
+withSemanticD :: ∀ r n f i a. IsText a => IndexNeeds r n f i No a -> IndexNeeds r n f i YesWithWeightD a
+withSemanticD (IndexNeeds cfg) = IndexNeeds (cfg { semantic = Just D })
+
+class OrFlag (a :: Type) (b :: Type) (out :: Type) | a b -> out
+
+instance OrFlag Yes b Yes
+else instance OrFlag No b b
+
+class HasSemanticField (ty :: Type) (out :: Type) | ty -> out
+
+instance HasSemanticField (IndexNeeds r n f i No a) No
+else instance HasSemanticField (IndexNeeds r n f i s a) Yes
+else instance (RowToList row rl, HasSemanticFieldRL rl out) => HasSemanticField (Record row) out
+
+class HasSemanticFieldRL (rl :: RowList Type) (out :: Type) | rl -> out
+
+instance HasSemanticFieldRL Nil No
+instance
+  ( HasSemanticField ty headOut
+  , HasSemanticFieldRL tail tailOut
+  , OrFlag headOut tailOut out
+  ) =>
+  HasSemanticFieldRL (Cons sym ty tail) out
+
+class HasSemanticIndex (indexes :: Type)
+
+instance HasSemanticField indexes Yes => HasSemanticIndex indexes
 
 class ExtractIndexPaths a where
   extractIndexPaths :: Path -> a -> IndexPaths
 
-instance ExtractIndexPaths (IndexNeeds r n fts i a) where
+instance ExtractIndexPaths (IndexNeeds r n fts i s a) where
   extractIndexPaths prefix (IndexNeeds needs) =
     { raw: needs.raw ? [ prefix ] ↔ []
     , normalized: needs.normalized ? [ prefix ] ↔ []
@@ -173,6 +282,10 @@ instance ExtractIndexPaths (IndexNeeds r n fts i a) where
     , fullTextC: needs.fullText == Just C ? [ prefix ] ↔ []
     , fullTextD: needs.fullText == Just D ? [ prefix ] ↔ []
     , inverted: needs.inverted ? [ prefix ] ↔ []
+    , semanticA: needs.semantic == Just A ? [ prefix ] ↔ []
+    , semanticB: needs.semantic == Just B ? [ prefix ] ↔ []
+    , semanticC: needs.semantic == Just C ? [ prefix ] ↔ []
+    , semanticD: needs.semantic == Just D ? [ prefix ] ↔ []
     }
 
 instance
@@ -195,6 +308,10 @@ instance ExtractIndexPathsInRowList Nil row where
     , fullTextC: []
     , fullTextD: []
     , inverted: []
+    , semanticA: []
+    , semanticB: []
+    , semanticC: []
+    , semanticD: []
     }
 
 instance
@@ -219,6 +336,10 @@ instance
       , fullTextC: headRes.fullTextC <> tailRes.fullTextC
       , fullTextD: headRes.fullTextD <> tailRes.fullTextD
       , inverted: headRes.inverted <> tailRes.inverted
+      , semanticA: headRes.semanticA <> tailRes.semanticA
+      , semanticB: headRes.semanticB <> tailRes.semanticB
+      , semanticC: headRes.semanticC <> tailRes.semanticC
+      , semanticD: headRes.semanticD <> tailRes.semanticD
       }
 
 class ValidateIndexNeeds (needs :: Type) (centralValues :: Type)
@@ -259,7 +380,7 @@ instance
   (Row.Cons key centralValueType whatever centralValueTypes
   , ValidateIndexNeedsRL_ tail centralValueTypes
   ) =>
-  ValidateIndexNeedsRL_ (Cons key (IndexNeeds r n f i centralValueType) tail) centralValueTypes
+  ValidateIndexNeedsRL_ (Cons key (IndexNeeds r n f i s centralValueType) tail) centralValueTypes
 
 instance
   (Row.Cons key centralValueType whatever centralValueTypes

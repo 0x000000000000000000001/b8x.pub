@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Infra\Hash\Rust;
+namespace Infra\Hash;
 
 function _xxhash64(string $input): string
 {

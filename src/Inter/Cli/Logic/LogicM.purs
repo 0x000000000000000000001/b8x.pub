@@ -39,7 +39,7 @@ import Infra.Client.RabbitMq.RabbitMq (READER_RABBIT_MQ_CLIENT, runRabbitMqClien
 import Infra.Client.RabbitMq.RabbitMq as RabbitMq
 import Infra.Cache.Fs.Cache (interpretCache)
 import Infra.EventStore.Postgres.EventStore (interpretEventStore)
-import Infra.Excerpt.Go.Excerpt (interpretExcerpt)
+import Infra.Excerpt.Excerpt (interpretExcerpt)
 import Infra.Mail.Mock.Mail (interpretMailWithMock)
 import Infra.Mail.Ses.Mail (interpretMail)
 import Infra.Newsletter.Sendy (interpretNewsletter)

@@ -60,7 +60,7 @@ import Core.Mod.MagazineIssue.Section.Section (SectionF(..))
 import Core.Mod.MagazineIssue.Slug.Slug as MagazineIssueSlug
 import Core.Mod.NewsTopic.Id.Id (NewsTopicId)
 import Core.Mod.NewsTopic.SearchInput.SearchInput as NewsTopicTitle
-import Core.Mod.Projection.Finder.Filter (class IsFilter, EqualsUpToNormalization(..), InnerWeightA, InnerWeightB, InnerWeightC, InnerWeightD, Matches(..), StrictlyEquals(..), StrictlyNotEquals(..), Weight, by, byExists, byMatches, compile, Contains(..))
+import Core.Mod.Projection.Finder.Filter (class IsFilter, EqualsUpToNormalization(..), InnerWeightA, InnerWeightB, InnerWeightC, InnerWeightD, Matches(..), StrictlyEquals(..), StrictlyNotEquals(..), Weight, by, byExists, byLexicalMatches, compile, Contains(..))
 import Core.Mod.Projection.Finder.Filter as Base
 import Core.Mod.Projection.Finder.Finder (Find, findOneBy, findOneByKey)
 import Core.Mod.Projection.Finder.Sort (SortCriteria)
@@ -782,7 +782,7 @@ instance IsFilter ArticleFilter Article where
   compile _ (ArticleWrittenAtYear year) = by @"writtenAt.year" StrictlyEquals year
 
   compile e (ArticleMatches { query: searchString, weight: w }) =
-    byMatches
+    byLexicalMatches
       w
       defaultInnerWeightA
       defaultInnerWeightB

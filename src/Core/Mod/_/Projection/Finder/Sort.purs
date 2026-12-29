@@ -26,11 +26,11 @@ import Util.Type.Random (class Random, random)
 import Effect.Random (randomInt)
 
 by
-  :: ∀ @field @value (sortRow :: Row Type) indexes fieldValue valueRecord (n :: Type) (f :: Type) (i :: Type)
+  :: ∀ @field @value (sortRow :: Row Type) indexes fieldValue valueRecord (n :: Type) (f :: Type) (i :: Type) (s :: Type)
    . IsPair _ value valueRecord indexes sortRow _ _ _ _
   => Newtype value valueRecord
   => HasNestedKey valueRecord field fieldValue
-  => HasNestedKey indexes field (IndexNeeds Yes n f i fieldValue)
+  => HasNestedKey indexes field (IndexNeeds Yes n f i s fieldValue)
   => Row.Cons field Ɩ _ sortRow
   => IsSymbol field
   => SortDirection

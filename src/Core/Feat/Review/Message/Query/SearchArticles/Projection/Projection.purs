@@ -60,13 +60,13 @@ import Core.Event.MagazineCustomSectionAdded.Payload as MagazineCustomSectionAdd
 import Core.Mod.MagazineIssue.Slug.Slug as MagazineIssueSlug
 import Core.Mod.NewsTopic.Id.Id (NewsTopicId)
 import Core.Mod.NewsTopic.SearchInput.SearchInput as NewsTopicTitle
-import Core.Mod.Projection.Finder.Filter (class IsFilter, EqualsUpToNormalization(..), InnerWeightA, InnerWeightB, InnerWeightC, InnerWeightD, Matches(..), StrictlyEquals(..), StrictlyNotEquals(..), Weight, by, byExists, byMatches, compile, Contains(..))
+import Core.Mod.Projection.Finder.Filter (class IsFilter, EqualsUpToNormalization(..), InnerWeightA, InnerWeightB, InnerWeightC, InnerWeightD, Matches(..), StrictlyEquals(..), StrictlyNotEquals(..), Weight, by, byExists, byLexicalMatches, bySemanticMatches, bySimilarToKey, compile, Contains(..))
 import Core.Mod.Projection.Finder.Filter as Base
 import Core.Mod.Projection.Finder.Finder (Find, FindOpt, Page, findMany_)
 import Core.Mod.Projection.Finder.Sort (SortCriteria)
 import Core.Mod.Projection.Pair (class IsPair, class ToPrimary, class ToAliases, persistenceKeyFromKey)
 import Core.Mod.Projection.Projection (class IsProjection, ProjectionWriteOps, add, coerce, delete, get, patch)
-import Core.Mod.Projection.SearchIndex (EveryTextIndexesWithWeightA, EveryTextIndexesWithWeightB, FullTextIndexOnlyB, FullTextIndexOnlyD, RawIndexOnly, EveryTextIndexesWithWeightC, everyTextIndexesWithWeightA, everyTextIndexesWithWeightB, everyTextIndexesWithWeightC, fullTextIndexOnlyWithWeightB, fullTextIndexOnlyWithWeightD, rawIndexOnly, InvertedIndexOnly, invertedIndexOnly)
+import Core.Mod.Projection.SearchIndex (EveryTextIndexesWithWeightA, EveryTextWithA, EveryTextWithB, EveryTextWithC, FullTextIndexOnlyD, FullTextOnlyB, InvertedIndexOnly, RawIndexOnly, SemanticA, SemanticB, SemanticC, SemanticD, everyTextIndexesWithWeightA, everyTextIndexesWithWeightB, everyTextIndexesWithWeightC, fullTextIndexOnlyWithWeightB, fullTextIndexOnlyWithWeightD, invertedIndexOnly, rawIndexOnly, withSemanticA, withSemanticB, withSemanticC, withSemanticD)
 import Core.Mod.Projection.SyncProject (SyncProject)
 import Core.Mod.Time.Instant (Instant)
 import Core.Mod.Time.Year (Year) as Time
@@ -111,22 +111,22 @@ instance
     { article:
         { id: rawIndexOnly
         , legacyId: rawIndexOnly
-        , title: everyTextIndexesWithWeightA
-        , lead: fullTextIndexOnlyWithWeightB
+        , title: withSemanticA everyTextIndexesWithWeightA
+        , lead: withSemanticB fullTextIndexOnlyWithWeightB
         , notes: fullTextIndexOnlyWithWeightD
         , sources: fullTextIndexOnlyWithWeightD
-        , content: fullTextIndexOnlyWithWeightB
+        , content: withSemanticD fullTextIndexOnlyWithWeightB
         , theme: rawIndexOnly
         , author:
             { id: rawIndexOnly
-            , name: everyTextIndexesWithWeightC
+            , name: withSemanticC everyTextIndexesWithWeightC
             }
         , books:
             { ids: rawIndexOnly
-            , names: everyTextIndexesWithWeightB
+            , names: withSemanticB everyTextIndexesWithWeightB
             , authors:
                 { ids: invertedIndexOnly
-                , names: everyTextIndexesWithWeightB
+                , names: withSemanticC everyTextIndexesWithWeightB
                 }
             , hasAtLeastOneCover: rawIndexOnly
             }
@@ -212,22 +212,22 @@ type ArticleRecord =
 type ArticleIndexNeeds =
   { id :: RawIndexOnly ArticleId
   , legacyId :: RawIndexOnly (Maybe Int)
-  , title :: EveryTextIndexesWithWeightA Title
-  , lead :: FullTextIndexOnlyB Lead
+  , title :: EveryTextWithA SemanticA Title
+  , lead :: FullTextOnlyB SemanticB Lead
   , notes :: FullTextIndexOnlyD Notes
   , sources :: FullTextIndexOnlyD Sources
-  , content :: FullTextIndexOnlyB Content
+  , content :: FullTextOnlyB SemanticD Content
   , theme :: RawIndexOnly (Maybe Theme)
   , author ::
       { id :: RawIndexOnly AuthorId
-      , name :: EveryTextIndexesWithWeightC Name
+      , name :: EveryTextWithC SemanticC Name
       }
   , books ::
       { ids :: RawIndexOnly (Array BookId)
-      , names :: EveryTextIndexesWithWeightB (Array Name)
+      , names :: EveryTextWithB SemanticB (Array Name)
       , authors ::
           { ids :: InvertedIndexOnly (Array AuthorId)
-          , names :: EveryTextIndexesWithWeightB (Array Name)
+          , names :: EveryTextWithB SemanticC (Array Name)
           }
       , hasAtLeastOneCover :: RawIndexOnly Boolean
       }
@@ -263,6 +263,13 @@ defaultInnerWeightC = 0.55
 
 defaultInnerWeightD :: InnerWeightD
 defaultInnerWeightD = 0.1
+
+-- | Empirically calibrated against Postgres RUM lexical scores (`0.03..0.23`)
+-- | vs remapped semantic scores (`0.25..1.00`) so exact title/author hits beat
+-- | loose semantic neighbors while strong conceptual matches beat incidental
+-- | single-word lexical hits.
+defaultSemanticWeightRatio :: Weight
+defaultSemanticWeightRatio = 0.15
 
 derive instance Newtype Article _
 derive instance Generic Article _
@@ -659,6 +666,9 @@ data ArticleFilter
   | ArticleHasAtLeastOneIllustration BookCoverFallbackIncluded
   | ArticleHasAtLeastOneLandscapeIllustration
   | ArticleMatches { query :: String, weight :: Weight }
+  | ArticleSemanticMatches { query :: String, weight :: Weight }
+  | ArticleHybridMatches { query :: String, weight :: Weight }
+  | ArticleSimilarTo { id :: ArticleId, weight :: Weight }
   | ArticleIsAddedToNewsRelatedWhitelist Boolean
   | ArticleIsAddedToNewsRelatedBlacklist Boolean
   | ArticleMagazineIssueHasId MagazineIssueId
@@ -739,7 +749,7 @@ instance IsFilter ArticleFilter Article where
   compile _ (ArticleWrittenAtYear year) = by @"writtenAt.year" StrictlyEquals year
 
   compile e (ArticleMatches { query: searchString, weight: w }) =
-    byMatches
+    byLexicalMatches
       w
       defaultInnerWeightA
       defaultInnerWeightB
@@ -747,6 +757,24 @@ instance IsFilter ArticleFilter Article where
       defaultInnerWeightD
       e
       searchString
+
+  compile e (ArticleSemanticMatches { query: searchString, weight: w }) =
+    bySemanticMatches w e searchString
+
+  compile e (ArticleHybridMatches { query: searchString, weight: w }) =
+    ( byLexicalMatches
+        w
+        defaultInnerWeightA
+        defaultInnerWeightB
+        defaultInnerWeightC
+        defaultInnerWeightD
+        e
+        searchString
+    )
+      || (bySemanticMatches (w * defaultSemanticWeightRatio) e searchString)
+
+  compile e (ArticleSimilarTo { id, weight: w }) =
+    bySimilarToKey w e (ArticleKey id)
 
   compile e (ArticleAnd { left: f1, right: f2 }) =
     (compile e f1)

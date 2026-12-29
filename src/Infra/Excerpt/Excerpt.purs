@@ -1,6 +1,6 @@
-module Infra.Excerpt.Go.Excerpt
+module Infra.Excerpt.Excerpt
   ( interpretExcerpt
-  , truncateHtmlOnGo
+  , truncateHtml
   ) where
 
 import Proem
@@ -13,8 +13,8 @@ import Octo.Aff (callAff)
 import Run (AFF, Run, interpret, liftAff, on, send)
 import Type.Row (type (+))
 
-truncateHtmlOnGo :: Int -> String -> String -> Aff String
-truncateHtmlOnGo limit suffix html =
+truncateHtml :: Int -> String -> String -> Aff String
+truncateHtml limit suffix html =
   if limit < 0 then pure html
   else callAff @Go (pure (_truncateInnerTextThenHealOuterHtml limit suffix html))
 
@@ -23,6 +23,6 @@ interpretExcerpt = interpret (on excerpt' handle send)
   where
   handle :: ∀ fx' a'. Excerpt a' -> Run (AFF + fx') a'
   handle (TruncateHtml limit suffix html next) = do
-    res <- liftAff (truncateHtmlOnGo limit suffix html)
+    res <- liftAff (truncateHtml limit suffix html)
     η (next res)
 
