@@ -94,42 +94,6 @@ const CHARTS = [
       { label: "@PHP (PASETO v3.local)", value: 0.088, display: "0.09 ms" },
     ],
   },
-  {
-    id: "bench-compile-b8x",
-    ariaLabel: "Cold compilation time on b8x (2,711 modules, Test.Main): purjs, phpurs, gopurs, octopurs 4-runtime polyglot, and upstream purs JS (lower is better)",
-    unit: "s",
-    title: "Cold build (2,711 mod.)",
-    caption: "polypurs · M4 Pro",
-    forceLinear: true,
-    highlight: "4 runtimes, octopurs",
-    rows: [
-      { label: "JS, purjs --dev", value: 0.52, display: "0.52 s" },
-      { label: "JS, purjs", value: 3.34, display: "3.34 s" },
-      { label: "PHP, phpurs", value: 5.87, display: "5.87 s" },
-      { label: "Go, gopurs --dev", value: 5.96, display: "5.96 s" },
-      { label: "4 runtimes, octopurs --dev", value: 7.86, display: "7.86 s" },
-      { label: "4 runtimes, octopurs", value: 12.09, display: "12.09 s" },
-      { label: "Go, gopurs", value: 14.20, display: "14.20 s" },
-      { label: "JS, purs (official)", value: 25.92, display: "25.92 s" },
-    ],
-  },
-  {
-    id: "bench-compile-octopurs-inc",
-    ariaLabel: "Multi-tier octopurs --dev 1-file incremental edits vs cold 4-runtime build on b8x (2,711 modules, 0 ms early cutoff on untouched targets) (lower is better)",
-    unit: "s",
-    title: "octopurs --dev (4 runtimes)",
-    caption: "0 ms slice cache",
-    forceLinear: true,
-    rows: [
-      { label: "Edit PHP worker FFI", value: 0.196, display: "196 ms" },
-      { label: "Edit Go worker FFI", value: 0.454, display: "454 ms" },
-      { label: "Edit Rust worker FFI", value: 0.651, display: "651 ms" },
-      { label: "Edit JS entry (Test.Main)", value: 0.781, display: "781 ms" },
-      { label: "Edit JS shared utility", value: 0.791, display: "791 ms" },
-      { label: "Edit JS ↔ Rust boundary", value: 3.25, display: "3.25 s" },
-      { label: "Cold build (all 4 runtimes)", value: 7.86, display: "7.86 s" },
-    ],
-  },
 ];
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

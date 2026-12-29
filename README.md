@@ -32,17 +32,27 @@ The architecture is not only about safety and type-level guarantees; it is also 
 
 ![Sustained concurrency: b8x PureScript event-sourced vs Legacy WordPress (higher is better)](docs/assets/bench-concurrency.svg?v=f3acece6)
 
+<details>
+<summary>Detailed load-test numbers</summary>
+
 | Metric | Legacy system (WordPress) | `b8x` (PureScript / Event-sourced) |
 | --- | :---: | :---: |
 | **Page response time** | ~5 s *(struggling)* | **70 µs** |
 | **Sustained concurrency** | 10 users/sec *(crashes beyond)* | **1,500 reqs/sec** |
 
+</details>
+
 ### What this means at scale
+
+<details>
+<summary>Traffic capacity projections (optimal vs. peak)</summary>
 
 | Traffic profile | Requests / day | Users / day | Monthly scale |
 | --- | ---: | ---: | ---: |
 | **Optimal capacity** | ~110M | ~60M | ~1.6B users/month |
 | **Pessimistic capacity** *(peak heavy traffic)* | ~22M | ~11M | ~648M reqs/month *(~324M users/month)* |
+
+</details>
 
 These numbers rival major national newspapers, yet the entire stack runs effortlessly on a single budget-friendly **2 CPU cores / 8 GB RAM** server (less powerful than a standard laptop).
 
@@ -56,6 +66,11 @@ This level of efficiency guarantees extreme financial predictability: server upg
 
 **[books.actualitte.com](https://books.actualitte.com) runs live in production on [`octopurs`](https://github.com/0x000000000000000000001/octopurs)**, compiling **one standard PureScript 0.15 codebase** (**1,858** app modules, **2,711** total with dependencies, one unified `spago.yaml`) into **4 active runtimes collaborating inside a single API container**, all on that same **2 vCPU / 8 GB RAM** VPS:
 
+![Warm local Unix-socket RPC latency across b8x active octopurs workers: Go, Rust, and PHP (lower is better)](docs/assets/bench-polyglot-ipc.svg?v=8e10e965)
+
+<details>
+<summary>Active runtimes breakdown (Node.js, Go, Rust, PHP, Browser JS)</summary>
+
 | Runtime | Compiler / Call | Responsibility in `b8x` | Key numbers & notes |
 | --- | --- | --- | --- |
 | **Node.js** | [`purjs`](https://github.com/0x000000000000000000001/purjs) *(orchestrator)* | API, HTTP/I/O, PostgreSQL, RabbitMQ, background workers | Configured in [`octopurs.toml`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/octopurs.toml) |
@@ -64,19 +79,9 @@ This level of efficiency guarantees extreme financial predictability: server upg
 | **PHP** | [`phpurs`](https://github.com/0x000000000000000000001/phpurs) (`callAff @PHP`) | PASETO v3.local session encryption & verification via `ParagonIE\Paseto` ([`Paseto.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Util/Crypto/Paseto/Paseto.purs) + [`Native.php`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Util/Crypto/Paseto/Native.php)) | **~0.09 ms** warm UDS (105-module slice), 100% compatible with existing JS-issued session cookies |
 | **Browser JS** | Halogen frontend | Client-side UI built from the exact same repository | **`0`** IPC endpoints, zero worker overhead |
 
-![Warm local Unix-socket RPC latency across b8x active octopurs workers: Go, Rust, and PHP (lower is better)](docs/assets/bench-polyglot-ipc.svg?v=8e10e965)
+</details>
 
 The full **288-test integration suite** (live PostgreSQL + multi-runtime Go/Rust/PHP calls) runs as a single command over this polyglot stack.
-
-### Compilation speed (2,711 modules)
-
-Measured on the full `b8x` workspace (`2,711` modules, `Test.Main`, Apple M4 Pro; lower is better). Compiling **all 4 active runtimes together** via `octopurs` (embedding [`mu`](https://github.com/0x000000000000000000001/mu) + PBO) is still more than **2× faster** cold than compiling JavaScript alone with upstream `purs`, and 1-file edits skip untouched runtimes in **`0 ms`**:
-
-![Cold compilation time on b8x (2,711 modules, Test.Main): purjs, phpurs, gopurs, octopurs 4-runtime polyglot, and upstream purs JS (lower is better)](docs/assets/bench-compile-b8x.svg?v=2db661e3)
-
-![Multi-tier octopurs --dev 1-file incremental edits vs cold 4-runtime build on b8x (2,711 modules, 0 ms early cutoff on untouched targets) (lower is better)](docs/assets/bench-compile-octopurs-inc.svg?v=ec0388a7)
-
-<sub>Source tables in [`polypurs`](https://github.com/0x000000000000000000001/polypurs): [single-target compilation (`b8x`)](https://github.com/0x000000000000000000001/polypurs#focus-on-b8x-js-vs-go-vs-php-vs-rust-vs-python-end-to-end-compilation-2711-modules-testmain) · [`octopurs` multi-tier slicing & 0 ms early cutoff](https://github.com/0x000000000000000000001/polypurs#focus-on-b8x-multi-tier-slicing--0ms-early-cutoff-2711-modules-js-go-rust-php).</sub>
 
 ### Single-target mode on demand (`--single-target`)
 
@@ -216,11 +221,16 @@ Because events are appended asynchronously with a `BIGSERIAL` primary key, seque
 
 Database connections are strictly multiplexed through **PgBouncer** (acting as a latency multiplier) to avoid CPU context-switching bottlenecks:
 
+<details>
+<summary>PgBouncer pool topology (<code>store</code>, <code>store-lock</code>, <code>edge</code>)</summary>
+
 | Pool / Instance | Role |
 | --- | --- |
 | `store` (`tx_pool`) | Heavy event polling and appending. |
 | `store-lock` (`lock_pool`) | Dedicated strictly to CCO heartbeat locks, guaranteeing background session locks never deadlock or starve the main transaction pool. |
 | `edge` | Asynchronous projection writes, physically isolated from `store`. |
+
+</details>
 
 Because `lock_pool` caps connections tightly (for example at 100), it acts as an application-level rate limiter: at most 100 workers touch the database concurrently while thousands of others wait cheaply in memory without hitting the OS network stack or Postgres. The Sieve then ensures only a tiny fraction of those workers proceed to open a heavy transaction on `tx_pool`.
 
