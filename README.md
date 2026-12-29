@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/b8x-logo-badge.svg" alt="b8x logo" width="160" />
+  <img src="assets/b8x-logo-badge.svg?v=27df14b3" alt="b8x logo" width="160" />
 </p>
 
 <h1 align="center">📚<br>b8x</h1>
@@ -18,15 +18,19 @@
 
 ---
 
-This repository is still a **WIP** (mature enough to be public, sometimes stuck in infinite loading when DevOps work is underway, and with a few odd, half-baked, or unpolished corners).
-
 My primary intention with this project is to demonstrate that **coding a large-scale, real-world web application in PureScript is not only possible, but immensely enjoyable and robust.** It aims to help move PureScript beyond its perceived "experimental" status and serves as a comprehensive, living guide to the concerns that matter most to everyday web developers.
+
+As with any living production codebase, a few areas still have cleanup ahead of them (see [Current status](#current-status)).
 
 ---
 
 ## Performance and scale
 
 The architecture is not only about safety and type-level guarantees; it is also engineered for speed and strict resource efficiency. A high-traffic load test highlighted the gap between the legacy stack and the event-sourced PureScript engine:
+
+![Page response latency: b8x PureScript event-sourced vs Legacy WordPress, log scale (lower is better)](docs/assets/bench-page-latency.svg?v=8d9e4fbb)
+
+![Sustained concurrency: b8x PureScript event-sourced vs Legacy WordPress (higher is better)](docs/assets/bench-concurrency.svg?v=f3acece6)
 
 | Metric | Legacy system (WordPress) | `b8x` (PureScript / Event-sourced) |
 | --- | :---: | :---: |
@@ -60,7 +64,19 @@ This level of efficiency guarantees extreme financial predictability: server upg
 | **PHP** | [`phpurs`](https://github.com/0x000000000000000000001/phpurs) (`callAff @PHP`) | PASETO v3.local session encryption & verification via `ParagonIE\Paseto` ([`Paseto.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Util/Crypto/Paseto/Paseto.purs) + [`Native.php`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Util/Crypto/Paseto/Native.php)) | **~0.09 ms** warm UDS (105-module slice), 100% compatible with existing JS-issued session cookies |
 | **Browser JS** | Halogen frontend | Client-side UI built from the exact same repository | **`0`** IPC endpoints, zero worker overhead |
 
+![Warm local Unix-socket RPC latency across b8x active octopurs workers: Go, Rust, and PHP (lower is better)](docs/assets/bench-polyglot-ipc.svg?v=8e10e965)
+
 The full **288-test integration suite** (live PostgreSQL + multi-runtime Go/Rust/PHP calls) runs as a single command over this polyglot stack.
+
+### Compilation speed (2,711 modules)
+
+Measured on the full `b8x` workspace (`2,711` modules, `Test.Main`, Apple M4 Pro; lower is better). Compiling **all 4 active runtimes together** via `octopurs` (embedding [`mu`](https://github.com/0x000000000000000000001/mu) + PBO) is still more than **2× faster** cold than compiling JavaScript alone with upstream `purs`, and 1-file edits skip untouched runtimes in **`0 ms`**:
+
+![Cold compilation time on b8x (2,711 modules, Test.Main): purjs, phpurs, gopurs, octopurs 4-runtime polyglot, and upstream purs JS (lower is better)](docs/assets/bench-compile-b8x.svg?v=2db661e3)
+
+![Multi-tier octopurs --dev 1-file incremental edits vs cold 4-runtime build on b8x (2,711 modules, 0 ms early cutoff on untouched targets) (lower is better)](docs/assets/bench-compile-octopurs-inc.svg?v=ec0388a7)
+
+<sub>Source tables in [`polypurs`](https://github.com/0x000000000000000000001/polypurs): [single-target compilation (`b8x`)](https://github.com/0x000000000000000000001/polypurs#focus-on-b8x-js-vs-go-vs-php-vs-rust-vs-python-end-to-end-compilation-2711-modules-testmain) · [`octopurs` multi-tier slicing & 0 ms early cutoff](https://github.com/0x000000000000000000001/polypurs#focus-on-b8x-multi-tier-slicing--0ms-early-cutoff-2711-modules-js-go-rust-php).</sub>
 
 ### Single-target mode on demand (`--single-target`)
 

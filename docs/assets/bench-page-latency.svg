@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="162" viewBox="0 0 860 162" role="img" aria-label="Page response latency: b8x PureScript event-sourced (70 microseconds) vs Legacy WordPress (5 seconds), log scale (lower is better)">
+  <defs>
+    <radialGradient id="dso-bg" cx="55%" cy="45%" r="72%">
+      <stop offset="0%" stop-color="#0E1822"/>
+      <stop offset="100%" stop-color="#080D13"/>
+    </radialGradient>
+    <clipPath id="panel-clip">
+      <rect x="1" y="1" width="858" height="160" rx="11.5"/>
+    </clipPath>
+    <pattern id="dso-subgrid" x="204" y="40" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#0F1C28" stroke-width="0.75"/>
+    </pattern>
+    <filter id="neon-glow" filterUnits="userSpaceOnUse" x="0" y="0" width="860" height="162">
+      <feGaussianBlur stdDeviation="3.4"/>
+    </filter>
+    <filter id="neon-glow-strong" filterUnits="userSpaceOnUse" x="0" y="0" width="860" height="162">
+      <feGaussianBlur stdDeviation="4.6"/>
+    </filter>
+    <filter id="ref-glow" filterUnits="userSpaceOnUse" x="0" y="0" width="860" height="162">
+      <feGaussianBlur stdDeviation="2.4"/>
+    </filter>
+    <linearGradient id="fill-green" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#14523E" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#30D99B" stop-opacity="0.46"/>
+    </linearGradient>
+    <linearGradient id="fill-green-bold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#14523E" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#30D99B" stop-opacity="0.56"/>
+    </linearGradient>
+    <linearGradient id="stroke-green" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#28CA90"/>
+      <stop offset="100%" stop-color="#63F5BF"/>
+    </linearGradient>
+    <linearGradient id="fill-red" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#56181E" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#F04B4B" stop-opacity="0.46"/>
+    </linearGradient>
+    <linearGradient id="fill-red-bold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#56181E" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#F04B4B" stop-opacity="0.56"/>
+    </linearGradient>
+    <linearGradient id="stroke-red" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E44B4B"/>
+      <stop offset="100%" stop-color="#FF8080"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="859" height="161" rx="12" fill="url(#dso-bg)" stroke="#1E3245" stroke-width="1"/>
+  <rect x="1" y="1" width="858" height="160" fill="url(#dso-subgrid)" clip-path="url(#panel-clip)"/>
+  <line x1="20" y1="80.0" x2="832" y2="80.0" stroke="#132231" stroke-width="0.9"/>
+  <line x1="204.0" y1="36" x2="204.0" y2="126" stroke="#2C4862" stroke-width="1.2"/>
+  <line x1="293.7" y1="36" x2="293.7" y2="126" stroke="#1B2F42" stroke-width="0.95"/>
+  <path d="M 291.2 80.0 H 296.2 M 293.7 77.5 V 82.5" stroke="#2D4A64" stroke-width="0.9"/>
+  <line x1="383.4" y1="36" x2="383.4" y2="126" stroke="#1B2F42" stroke-width="0.95"/>
+  <path d="M 380.9 80.0 H 385.9 M 383.4 77.5 V 82.5" stroke="#2D4A64" stroke-width="0.9"/>
+  <line x1="473.1" y1="36" x2="473.1" y2="126" stroke="#1B2F42" stroke-width="0.95"/>
+  <path d="M 470.6 80.0 H 475.6 M 473.1 77.5 V 82.5" stroke="#2D4A64" stroke-width="0.9"/>
+  <line x1="562.9" y1="36" x2="562.9" y2="126" stroke="#1B2F42" stroke-width="0.95"/>
+  <path d="M 560.4 80.0 H 565.4 M 562.9 77.5 V 82.5" stroke="#2D4A64" stroke-width="0.9"/>
+  <line x1="652.6" y1="36" x2="652.6" y2="126" stroke="#1B2F42" stroke-width="0.95"/>
+  <path d="M 650.1 80.0 H 655.1 M 652.6 77.5 V 82.5" stroke="#2D4A64" stroke-width="0.9"/>
+  <line x1="742.3" y1="36" x2="742.3" y2="126" stroke="#1B2F42" stroke-width="0.95"/>
+  <path d="M 739.8 80.0 H 744.8 M 742.3 77.5 V 82.5" stroke="#2D4A64" stroke-width="0.9"/>
+  <line x1="832.0" y1="36" x2="832.0" y2="126" stroke="#1B2F42" stroke-width="0.95"/>
+  <path d="M 829.5 80.0 H 834.5 M 832.0 77.5 V 82.5" stroke="#2D4A64" stroke-width="0.9"/>
+  <rect x="1.5" y="1.5" width="857" height="159" rx="11" fill="none" stroke="#2D4A64" stroke-opacity="0.35" stroke-width="0.75"/>
+  <path d="M 9 19 V 9 H 19 M 841 9 H 851 V 19 M 9 143 V 153 H 19 M 841 153 H 851 V 143" fill="none" stroke="#3F6485" stroke-width="1.1" stroke-linecap="square"/>
+  <line x1="204.0" y1="121.5" x2="204.0" y2="130.5" stroke="#4D7396" stroke-width="1.15"/>
+  <text x="204.0" y="145" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#7B9AB6">0.01</text>
+  <line x1="293.7" y1="121.5" x2="293.7" y2="130.5" stroke="#4D7396" stroke-width="1.15"/>
+  <text x="293.7" y="145" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#7B9AB6">0.1</text>
+  <line x1="383.4" y1="121.5" x2="383.4" y2="130.5" stroke="#4D7396" stroke-width="1.15"/>
+  <text x="383.4" y="145" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#7B9AB6">1</text>
+  <line x1="473.1" y1="121.5" x2="473.1" y2="130.5" stroke="#4D7396" stroke-width="1.15"/>
+  <text x="473.1" y="145" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#7B9AB6">10</text>
+  <line x1="562.9" y1="121.5" x2="562.9" y2="130.5" stroke="#4D7396" stroke-width="1.15"/>
+  <text x="562.9" y="145" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#7B9AB6">100</text>
+  <line x1="652.6" y1="121.5" x2="652.6" y2="130.5" stroke="#4D7396" stroke-width="1.15"/>
+  <text x="652.6" y="145" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#7B9AB6">1000</text>
+  <line x1="742.3" y1="121.5" x2="742.3" y2="130.5" stroke="#4D7396" stroke-width="1.15"/>
+  <text x="742.3" y="145" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#7B9AB6">10000</text>
+  <line x1="832.0" y1="121.5" x2="832.0" y2="130.5" stroke="#4D7396" stroke-width="1.15"/>
+  <text x="832.0" y="145" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#7B9AB6">100000 ms</text>
+  <line x1="204" y1="126" x2="832" y2="126" stroke="#2C4862" stroke-width="1"/>
+  <line x1="231.0" y1="123.2" x2="231.0" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="246.8" y1="123.2" x2="246.8" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="258.0" y1="123.2" x2="258.0" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="266.7" y1="121.5" x2="266.7" y2="128.5" stroke="#284158" stroke-width="1"/>
+  <line x1="273.8" y1="123.2" x2="273.8" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="279.8" y1="123.2" x2="279.8" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="285.0" y1="123.2" x2="285.0" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="289.6" y1="123.2" x2="289.6" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="320.7" y1="123.2" x2="320.7" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="336.5" y1="123.2" x2="336.5" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="347.7" y1="123.2" x2="347.7" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="356.4" y1="121.5" x2="356.4" y2="128.5" stroke="#284158" stroke-width="1"/>
+  <line x1="363.5" y1="123.2" x2="363.5" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="369.5" y1="123.2" x2="369.5" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="374.7" y1="123.2" x2="374.7" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="379.3" y1="123.2" x2="379.3" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="410.4" y1="123.2" x2="410.4" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="426.2" y1="123.2" x2="426.2" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="437.4" y1="123.2" x2="437.4" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="446.1" y1="121.5" x2="446.1" y2="128.5" stroke="#284158" stroke-width="1"/>
+  <line x1="453.2" y1="123.2" x2="453.2" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="459.2" y1="123.2" x2="459.2" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="464.4" y1="123.2" x2="464.4" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="469.0" y1="123.2" x2="469.0" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="500.1" y1="123.2" x2="500.1" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="515.9" y1="123.2" x2="515.9" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="527.2" y1="123.2" x2="527.2" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="535.9" y1="121.5" x2="535.9" y2="128.5" stroke="#284158" stroke-width="1"/>
+  <line x1="543.0" y1="123.2" x2="543.0" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="549.0" y1="123.2" x2="549.0" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="554.2" y1="123.2" x2="554.2" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="558.8" y1="123.2" x2="558.8" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="589.9" y1="123.2" x2="589.9" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="605.7" y1="123.2" x2="605.7" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="616.9" y1="123.2" x2="616.9" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="625.6" y1="121.5" x2="625.6" y2="128.5" stroke="#284158" stroke-width="1"/>
+  <line x1="632.7" y1="123.2" x2="632.7" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="638.7" y1="123.2" x2="638.7" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="643.9" y1="123.2" x2="643.9" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="648.5" y1="123.2" x2="648.5" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="679.6" y1="123.2" x2="679.6" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="695.4" y1="123.2" x2="695.4" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="706.6" y1="123.2" x2="706.6" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="715.3" y1="121.5" x2="715.3" y2="128.5" stroke="#284158" stroke-width="1"/>
+  <line x1="722.4" y1="123.2" x2="722.4" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="728.4" y1="123.2" x2="728.4" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="733.6" y1="123.2" x2="733.6" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="738.2" y1="123.2" x2="738.2" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="769.3" y1="123.2" x2="769.3" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="785.1" y1="123.2" x2="785.1" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="796.3" y1="123.2" x2="796.3" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="805.0" y1="121.5" x2="805.0" y2="128.5" stroke="#284158" stroke-width="1"/>
+  <line x1="812.1" y1="123.2" x2="812.1" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="818.1" y1="123.2" x2="818.1" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="823.3" y1="123.2" x2="823.3" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="827.9" y1="123.2" x2="827.9" y2="127.5" stroke="#284158" stroke-width="0.8"/>
+  <line x1="199" y1="60.0" x2="204" y2="60.0" stroke="#4D7396" stroke-width="1"/>
+  <line x1="199" y1="100.0" x2="204" y2="100.0" stroke="#4D7396" stroke-width="1"/>
+  <text x="179" y="145" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6E8DA8">load test · log scale</text>
+  <text x="190" y="24" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="0.02em" fill="#F3F9FF">Page response time</text>
+  <rect x="204" y="48.0" width="628" height="24" rx="5" fill="#0A121B" fill-opacity="0.65" stroke="#172838" stroke-width="0.75"/>
+  <rect x="204.8" y="48.8" width="74.2" height="22.4" rx="4.5" fill="none" stroke="#3AE8A7" stroke-width="3.4" stroke-opacity="0.80" filter="url(#neon-glow-strong)"/>
+  <rect x="204.8" y="48.8" width="74.2" height="22.4" rx="4.5" fill="url(#fill-green-bold)"/>
+  <line x1="209.0" y1="50.3" x2="274.8" y2="50.3" stroke="#63F5BF" stroke-opacity="0.20" stroke-width="0.9" stroke-linecap="round"/>
+  <rect x="204.8" y="48.8" width="74.2" height="22.4" rx="4.5" fill="none" stroke="url(#stroke-green)" stroke-width="1.75"/>
+  <rect x="204" y="88.0" width="628" height="24" rx="5" fill="#0A121B" fill-opacity="0.65" stroke="#172838" stroke-width="0.75"/>
+  <rect x="204.8" y="88.8" width="509.7" height="22.4" rx="4.5" fill="none" stroke="#F87171" stroke-width="2.5" stroke-opacity="0.58" filter="url(#neon-glow)"/>
+  <rect x="204.8" y="88.8" width="509.7" height="22.4" rx="4.5" fill="url(#fill-red)"/>
+  <line x1="209.0" y1="90.3" x2="710.3" y2="90.3" stroke="#FF8080" stroke-opacity="0.20" stroke-width="0.9" stroke-linecap="round"/>
+  <rect x="204.8" y="88.8" width="509.7" height="22.4" rx="4.5" fill="none" stroke="url(#stroke-red)" stroke-width="1.5"/>
+  <text x="190" y="64.3" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="650" fill="#F3F9FF">b8x (PureScript)</text>
+  <text x="290.8" y="64.3" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="650" fill="#73F7C4">70 µs (71,400× faster)</text>
+  <text x="190" y="104.3" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#C4D5E5">Legacy (WordPress)</text>
+  <text x="726.3" y="104.3" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="500" fill="#BACDE0">~5 s</text>
+</svg>
