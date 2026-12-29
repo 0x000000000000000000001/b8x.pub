@@ -1,0 +1,221 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="492" viewBox="0 0 860 492" role="img" aria-labelledby="title desc">
+  <title id="title">b8x production polyglot architecture with octopurs</title>
+  <desc id="desc">Single 2 vCPU / 8 GB RAM VPS running books.actualitte.com from one PureScript 0.15 codebase: Browser Halogen UI with zero IPC calls a single API container supervised by octopurs, where Node.js orchestrates HTTP, PostgreSQL, RabbitMQ, and FS cache while offloading Go HTML excerpts, Rust ETag xxhash64, and PHP PASETO v3.local over private Unix Domain Sockets.</desc>
+  <defs>
+    <radialGradient id="dso-bg" cx="50%" cy="45%" r="72%">
+      <stop offset="0%" stop-color="#0E1822"/>
+      <stop offset="100%" stop-color="#080D13"/>
+    </radialGradient>
+    <clipPath id="panel-clip">
+      <rect x="1" y="1" width="858" height="490" rx="11.5"/>
+    </clipPath>
+    <pattern id="dso-subgrid" x="20" y="20" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#0F1C28" stroke-width="0.75"/>
+    </pattern>
+    <filter id="glow-soft" filterUnits="userSpaceOnUse" x="0" y="0" width="860" height="492">
+      <feGaussianBlur stdDeviation="3.2"/>
+    </filter>
+    <filter id="glow-strong" filterUnits="userSpaceOnUse" x="0" y="0" width="860" height="492">
+      <feGaussianBlur stdDeviation="5.0"/>
+    </filter>
+
+    <!-- Neon Cyan (Go) -->
+    <linearGradient id="fill-cyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E3C56" stop-opacity="0.44"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="stroke-cyan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#229CD8"/>
+      <stop offset="100%" stop-color="#7DD3FC"/>
+    </linearGradient>
+
+    <!-- Neon Violet (PHP) -->
+    <linearGradient id="fill-violet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2A1D5C" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="stroke-violet" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#C4B5FD"/>
+    </linearGradient>
+
+    <!-- Neon Orange (Rust) -->
+    <linearGradient id="fill-orange" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#52230B" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#FB923C" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="stroke-orange" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#EA580C"/>
+      <stop offset="100%" stop-color="#FDBA74"/>
+    </linearGradient>
+
+    <!-- Neon Emerald (Browser) -->
+    <linearGradient id="fill-emerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#114C3A" stop-opacity="0.44"/>
+      <stop offset="100%" stop-color="#30D99B" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="stroke-emerald" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22C58B"/>
+      <stop offset="100%" stop-color="#63F5BF"/>
+    </linearGradient>
+
+    <!-- Neon Amber (Node.js) -->
+    <linearGradient id="fill-amber" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4B3809" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#FBBF24" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="stroke-amber" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D99706"/>
+      <stop offset="100%" stop-color="#FDE047"/>
+    </linearGradient>
+
+    <!-- Slate Blue (Backing Infra) -->
+    <linearGradient id="fill-slate" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#112233" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#1E3A52" stop-opacity="0.28"/>
+    </linearGradient>
+    <linearGradient id="stroke-slate" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B6285"/>
+      <stop offset="100%" stop-color="#7BA3C7"/>
+    </linearGradient>
+
+    <!-- Arrow Gradients -->
+    <linearGradient id="arr-browser" gradientUnits="userSpaceOnUse" x1="219" y1="106" x2="219" y2="176">
+      <stop offset="0%" stop-color="#30D99B"/><stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+    <linearGradient id="arr-infra" gradientUnits="userSpaceOnUse" x1="641" y1="106" x2="641" y2="176">
+      <stop offset="0%" stop-color="#7BA3C7"/><stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+    <linearGradient id="arr-go" gradientUnits="userSpaceOnUse" x1="180" y1="244" x2="180" y2="306">
+      <stop offset="0%" stop-color="#FBBF24"/><stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="arr-rust" gradientUnits="userSpaceOnUse" x1="430" y1="244" x2="430" y2="306">
+      <stop offset="0%" stop-color="#FBBF24"/><stop offset="100%" stop-color="#FB923C"/>
+    </linearGradient>
+    <linearGradient id="arr-php" gradientUnits="userSpaceOnUse" x1="680" y1="244" x2="680" y2="306">
+      <stop offset="0%" stop-color="#FBBF24"/><stop offset="100%" stop-color="#A78BFA"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Panel Chrome -->
+  <rect x="0.5" y="0.5" width="859" height="491" rx="12" fill="url(#dso-bg)" stroke="#1E3245" stroke-width="1"/>
+  <rect x="1" y="1" width="858" height="490" fill="url(#dso-subgrid)" clip-path="url(#panel-clip)"/>
+  <rect x="1.5" y="1.5" width="857" height="489" rx="11" fill="none" stroke="#2D4A64" stroke-opacity="0.35" stroke-width="0.75"/>
+  <path d="M 9 19 V 9 H 19 M 841 9 H 851 V 19 M 9 473 V 483 H 19 M 841 483 H 851 V 473" fill="none" stroke="#3F6485" stroke-width="1.1" stroke-linecap="square"/>
+  <text x="24" y="25" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="1.1" fill="#6E8DA8">B8X PRODUCTION TOPOLOGY</text>
+  <text x="836" y="25" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#52718C">2,711 MODULES · 1 SPAGO.YAML · 2 VCPU / 8 GB RAM VPS</text>
+  <line x1="24" y1="34" x2="836" y2="34" stroke="#162736" stroke-width="0.9"/>
+
+  <!-- Top Row Left: Browser JS (Halogen) -->
+  <rect x="24" y="44" width="390" height="62" rx="9" fill="#30D99B" fill-opacity="0.14" filter="url(#glow-soft)"/>
+  <rect x="24" y="44" width="390" height="62" rx="9" fill="url(#fill-emerald)" stroke="url(#stroke-emerald)" stroke-width="1.3"/>
+  <line x1="36" y1="45.4" x2="402" y2="45.4" stroke="#63F5BF" stroke-opacity="0.7" stroke-width="1.2"/>
+  <text x="40" y="66" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#ECFDF5">Browser JS (Halogen UI)</text>
+  <text x="398" y="65" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" fill="#63F5BF">Inter.Ui.Main</text>
+  <text x="40" y="85" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" fill="#B6E3D2">Built from the same repo · 0 IPC endpoints · zero worker overhead</text>
+
+  <!-- Top Row Right: Backing Infrastructure -->
+  <rect x="446" y="44" width="390" height="62" rx="9" fill="url(#fill-slate)" stroke="url(#stroke-slate)" stroke-width="1.25"/>
+  <line x1="458" y1="45.4" x2="824" y2="45.4" stroke="#93C5FD" stroke-opacity="0.45" stroke-width="1.1"/>
+  <text x="462" y="66" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#E8F4FD">Backing Infrastructure</text>
+  <text x="820" y="65" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" fill="#93C5FD">disk-first VPS</text>
+  <text x="462" y="85" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" fill="#A6C1D8">PostgreSQL (store + edge) · RabbitMQ · File-system cache</text>
+
+  <!-- Single API Container Boundary -->
+  <rect x="24" y="148" width="812" height="292" rx="13" fill="#09121C" fill-opacity="0.72" stroke="#2D4A64" stroke-width="1.4" stroke-dasharray="7 5"/>
+  <rect x="294" y="137" width="272" height="22" rx="11" fill="#0B1622" stroke="#3F6485" stroke-width="1.1"/>
+  <text x="430" y="151.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="700" fill="#B7D4EC">SINGLE API CONTAINER · OCTOPURS</text>
+
+  <rect x="658" y="137" width="160" height="22" rx="11" fill="#081F19" stroke="#30D99B" stroke-opacity="0.65" stroke-width="1.1"/>
+  <text x="738" y="151.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.6" font-weight="600" fill="#63F5BF">4 ACTIVE RUNTIMES</text>
+
+  <!-- Incoming Arrows into Node.js -->
+  <line x1="219" y1="106" x2="219" y2="170" stroke="#30D99B" stroke-width="4.5" stroke-opacity="0.30" filter="url(#glow-soft)"/>
+  <line x1="219" y1="106" x2="219" y2="169" stroke="url(#arr-browser)" stroke-width="2.1"/>
+  <polygon points="219,176 213.8,166.5 224.2,166.5" fill="#FDE047"/>
+  <rect x="133" y="114" width="172" height="20" rx="6" fill="#081A17" stroke="#30D99B" stroke-opacity="0.7"/>
+  <text x="219" y="127.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.8" font-weight="600" fill="#63F5BF">HTTPS · Typed GQL API</text>
+
+  <line x1="641" y1="112" x2="641" y2="170" stroke="#7BA3C7" stroke-width="4" stroke-opacity="0.26" filter="url(#glow-soft)"/>
+  <line x1="641" y1="113" x2="641" y2="169" stroke="url(#arr-infra)" stroke-width="2.1"/>
+  <polygon points="641,106 635.8,115.5 646.2,115.5" fill="#93C5FD"/>
+  <polygon points="641,176 635.8,166.5 646.2,166.5" fill="#FDE047"/>
+  <rect x="565" y="114" width="152" height="20" rx="6" fill="#0B1624" stroke="#5A83A8" stroke-opacity="0.75"/>
+  <text x="641" y="127.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.8" font-weight="600" fill="#B7D4EC">SQL · AMQP · Disk</text>
+
+  <!-- Node.js Orchestrator Card -->
+  <rect x="46" y="176" width="768" height="68" rx="9" fill="#FBBF24" fill-opacity="0.16" filter="url(#glow-strong)"/>
+  <rect x="46" y="176" width="768" height="68" rx="9" fill="url(#fill-amber)" stroke="url(#stroke-amber)" stroke-width="1.35"/>
+  <line x1="58" y1="177.5" x2="802" y2="177.5" stroke="#FDE047" stroke-opacity="0.78" stroke-width="1.3"/>
+  <text x="64" y="200" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#FEFCE8">Node.js</text>
+  <rect x="132" y="185" width="144" height="19" rx="5" fill="#2A2008" stroke="#FBBF24" stroke-opacity="0.75"/>
+  <text x="204" y="198" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.8" font-weight="700" fill="#FDE047">purjs · orchestrator</text>
+  <text x="796" y="199" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#FDE68A">octopurs.toml · target = "js"</text>
+  <text x="64" y="220" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.6" fill="#EFE0BC">HTTP &amp; API endpoints · PostgreSQL EventStore &amp; Projections · RabbitMQ · Background workers (api, worker, projection, cli)</text>
+
+  <!-- Inner Private UDS Zone -->
+  <rect x="46" y="294" width="768" height="134" rx="10" fill="#0A1420" fill-opacity="0.75" stroke="#1B3044" stroke-width="1"/>
+  <text x="430" y="419" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.6" fill="#5D7D99">PRIVATE UNIX DOMAIN SOCKETS (/tmp/octopurs/*.sock) · 100% INTERNAL · 288-TEST POLYGLOT SUITE</text>
+
+  <!-- 3 Vertical Glowing UDS Arrows (Node.js -> Go, Rust, PHP) -->
+  <!-- Arrow 1: Go -->
+  <line x1="180" y1="244" x2="180" y2="300" stroke="#38BDF8" stroke-width="4.5" stroke-opacity="0.32" filter="url(#glow-soft)"/>
+  <line x1="180" y1="244" x2="180" y2="299" stroke="url(#arr-go)" stroke-width="2.1"/>
+  <polygon points="180,306 174.8,296.5 185.2,296.5" fill="#7DD3FC"/>
+  <rect x="92" y="257" width="176" height="22" rx="6" fill="#091826" stroke="#38BDF8" stroke-opacity="0.72"/>
+  <text x="180" y="271.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#7DD3FC">callAff @Go (~0.05 ms)</text>
+
+  <!-- Arrow 2: Rust -->
+  <line x1="430" y1="244" x2="430" y2="300" stroke="#FB923C" stroke-width="4.5" stroke-opacity="0.32" filter="url(#glow-soft)"/>
+  <line x1="430" y1="244" x2="430" y2="299" stroke="url(#arr-rust)" stroke-width="2.1"/>
+  <polygon points="430,306 424.8,296.5 435.2,296.5" fill="#FDBA74"/>
+  <rect x="336" y="257" width="188" height="22" rx="6" fill="#201107" stroke="#FB923C" stroke-opacity="0.72"/>
+  <text x="430" y="271.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#FED7AA">callAff @Rust (~0.06 ms)</text>
+
+  <!-- Arrow 3: PHP -->
+  <line x1="680" y1="244" x2="680" y2="300" stroke="#A78BFA" stroke-width="4.5" stroke-opacity="0.32" filter="url(#glow-soft)"/>
+  <line x1="680" y1="244" x2="680" y2="299" stroke="url(#arr-php)" stroke-width="2.1"/>
+  <polygon points="680,306 674.8,296.5 685.2,296.5" fill="#C4B5FD"/>
+  <rect x="590" y="257" width="180" height="22" rx="6" fill="#120F28" stroke="#A78BFA" stroke-opacity="0.72"/>
+  <text x="680" y="271.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#DDD6FE">callAff @PHP (~0.09 ms)</text>
+
+  <!-- Worker 1: Go -->
+  <rect x="64" y="306" width="232" height="96" rx="9" fill="#38BDF8" fill-opacity="0.16" filter="url(#glow-strong)"/>
+  <rect x="64" y="306" width="232" height="96" rx="9" fill="url(#fill-cyan)" stroke="url(#stroke-cyan)" stroke-width="1.35"/>
+  <line x1="76" y1="307.5" x2="284" y2="307.5" stroke="#7DD3FC" stroke-opacity="0.78" stroke-width="1.3"/>
+  <text x="80" y="329" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F0F7FC">Go</text>
+  <text x="280" y="328" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" fill="#7DD3FC">gopurs</text>
+  <text x="80" y="349" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#CFE4F5">HTML excerpt &amp; DOM tag healing</text>
+  <text x="80" y="366" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.6" fill="#93C5FD">Excerpt.purs + Native.go</text>
+  <rect x="78" y="375" width="204" height="19" rx="5" fill="#081522" stroke="#38BDF8" stroke-opacity="0.4"/>
+  <text x="180" y="388" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.4" fill="#7DD3FC">5.3 MB · 102 mods · drops jsdom</text>
+
+  <!-- Worker 2: Rust -->
+  <rect x="314" y="306" width="232" height="96" rx="9" fill="#FB923C" fill-opacity="0.16" filter="url(#glow-strong)"/>
+  <rect x="314" y="306" width="232" height="96" rx="9" fill="url(#fill-orange)" stroke="url(#stroke-orange)" stroke-width="1.35"/>
+  <line x1="326" y1="307.5" x2="534" y2="307.5" stroke="#FED7AA" stroke-opacity="0.78" stroke-width="1.3"/>
+  <text x="330" y="329" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#FFF7ED">Rust</text>
+  <text x="530" y="328" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" fill="#FDBA74">purust</text>
+  <text x="330" y="349" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#F2D7C4">HTTP ETag xxhash64 digests</text>
+  <text x="330" y="366" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.6" fill="#FDBA74">Hash.purs + Native.rs</text>
+  <rect x="328" y="375" width="204" height="19" rx="5" fill="#1C0E06" stroke="#FB923C" stroke-opacity="0.4"/>
+  <text x="430" y="388" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.4" fill="#FED7AA">1.0 MB native worker binary</text>
+
+  <!-- Worker 3: PHP -->
+  <rect x="564" y="306" width="232" height="96" rx="9" fill="#A78BFA" fill-opacity="0.16" filter="url(#glow-strong)"/>
+  <rect x="564" y="306" width="232" height="96" rx="9" fill="url(#fill-violet)" stroke="url(#stroke-violet)" stroke-width="1.35"/>
+  <line x1="576" y1="307.5" x2="784" y2="307.5" stroke="#DDD6FE" stroke-opacity="0.78" stroke-width="1.3"/>
+  <text x="580" y="329" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F5F3FF">PHP</text>
+  <text x="780" y="328" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" fill="#C4B5FD">phpurs</text>
+  <text x="580" y="349" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#DCD4F5">PASETO v3.local session auth</text>
+  <text x="580" y="366" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.6" fill="#C4B5FD">Paseto.purs + Native.php</text>
+  <rect x="578" y="375" width="204" height="19" rx="5" fill="#100C22" stroke="#A78BFA" stroke-opacity="0.4"/>
+  <text x="680" y="388" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.4" fill="#DDD6FE">ParagonIE\Paseto · 105 mods</text>
+
+  <!-- Bottom Single-Target Bar -->
+  <rect x="24" y="450" width="812" height="28" rx="7" fill="#0B1824" stroke="#284A64" stroke-width="1"/>
+  <text x="430" y="467.5" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.7" fill="#9BBAD4">
+    <tspan font-weight="700" fill="#7DD3FC">SINGLE-TARGET ON DEMAND:</tspan>
+    <tspan> bin/build -t &lt;lang&gt; collapses to 1 runtime (0 IPC, 0 workers) · CI validates 5 compilers</tspan>
+  </text>
+</svg>

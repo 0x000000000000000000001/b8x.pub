@@ -68,6 +68,8 @@ Server upgrades will not be needed for the foreseeable future, giving predictabl
 
 **Node.js (`purjs`)** orchestrates HTTP, PostgreSQL, RabbitMQ, and background workers, while offloading targeted operations over warm local Unix sockets (~0.05 to ~0.09 ms) to **Go (`gopurs`)** for HTML excerpts, **Rust (`purust`)** for HTTP ETag `xxhash64`, and **PHP (`phpurs`)** for PASETO v3.local sessions. The **Halogen** browser frontend builds from the exact same repository with **`0`** IPC endpoints and zero worker overhead.
 
+![b8x production polyglot topology with octopurs: Browser Halogen UI with zero IPC, single API container running Node.js orchestrator offloading Go HTML excerpts, Rust ETag xxhash64, and PHP PASETO v3.local over private Unix sockets](docs/assets/arch-polyglot.svg?v=6498e2ab)
+
 <details>
 <summary>Active runtimes breakdown (modules, binary sizes & code links)</summary>
 
@@ -138,6 +140,8 @@ Everything is built around uncompromising safety: **types are explicit**, constr
 - **Domain-driven design (DDD):** follows [Rico Fritzsche's approach](https://blog.ricofritzsche.de) so the code closely reflects real business needs (his blog is well worth reading).
 - **Pragmatic infrastructure:** shaped by tight financial constraints, favoring disk usage over RAM (PostgreSQL, robust file-system caching, RabbitMQ).
 
+![b8x hexagonal architecture and pragmatic vertical slicing: src/Inter driving shell and src/Infra driven adapters depending inward on pure src/Core with Run algebraic effects and pure CQRS projections](docs/assets/arch-hexagonal.svg?v=e8ee6dde)
+
 ### Project structure
 
 Strongly inspired by [Domain-Driven Hexagon (DDX)](https://github.com/Sairyss/domain-driven-hexagon#diagram):
@@ -187,10 +191,7 @@ src/
 
 Its guiding goal is to decouple physical infrastructure limits from business logic while preserving both strict ACID guarantees and a smooth developer experience.
 
-```text
-Write path:  Command -> Sieve + Intent Registry (store-lock, UNLOGGED) -> Atomic OCC + CCO CTE -> store (events)
-Read path:   store (events) -> TxID Ratchet (pg_snapshot_xmin) + Gap Detector -> Projections -> edge (read models)
-```
+![b8x PostgreSQL-native Event Sourcing architecture: lock-free CCO write path through PgBouncer store-lock and store tx_pool into store DB, and gapless read path via SQL polling TxID Ratchet and Gap Detector feeding pure projections into physically isolated edge DB](docs/assets/arch-event-sourcing.svg?v=768f55d0)
 
 ### 1. The lock-free CCO (write side)
 
