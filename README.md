@@ -50,23 +50,34 @@ This level of efficiency guarantees extreme financial predictability: server upg
 
 ## Polyglot and runtime-agnostic in production (`octopurs`)
 
-This codebase goes beyond swapping one backend target for another in tests: **[books.actualitte.com](https://books.actualitte.com) runs live in production on [`octopurs`](https://github.com/0x000000000000000000001/octopurs)**, compiling **one standard PureScript 0.15 codebase** (**1,858** app modules, **2,711** total with dependencies) into **4 active runtimes collaborating inside the API container**, all on that same **2 vCPU / 8 GB RAM** VPS:
+**[books.actualitte.com](https://books.actualitte.com) runs live in production on [`octopurs`](https://github.com/0x000000000000000000001/octopurs)**, compiling **one standard PureScript 0.15 codebase** (**1,858** app modules, **2,711** total with dependencies, one unified `spago.yaml`) into **4 active runtimes collaborating inside a single API container**, all on that same **2 vCPU / 8 GB RAM** VPS:
 
 | Runtime | Compiler / Call | Responsibility in `b8x` | Key numbers & notes |
 | --- | --- | --- | --- |
-| **Node.js** | `purjs` *(orchestrator)* | API, HTTP/I/O, PostgreSQL, RabbitMQ, background workers | Configured in [`octopurs.toml`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/octopurs.toml) |
-| **Go** | [`gopurs`](https://github.com/0x000000000000000000001/gopurs) (`callAff @Go`) | HTML excerpt truncation & DOM tag healing ([`Excerpt.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/Excerpt/Go/Excerpt.purs) + [`Native.go`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Core/Mod/Article/Content/Excerpt/Native.go)) | **~0.05 ms** warm UDS, **5.3 MB** worker binary, drops `jsdom` from server boot |
+| **Node.js** | [`purjs`](https://github.com/0x000000000000000000001/purjs) *(orchestrator)* | API, HTTP/I/O, PostgreSQL, RabbitMQ, background workers | Configured in [`octopurs.toml`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/octopurs.toml) |
+| **Go** | [`gopurs`](https://github.com/0x000000000000000000001/gopurs) (`callAff @Go`) | HTML excerpt truncation & DOM tag healing ([`Excerpt.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/Excerpt/Go/Excerpt.purs) + [`Native.go`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Core/Mod/Article/Content/Excerpt/Native.go)) | **~0.05 ms** warm UDS, **5.3 MB** worker binary (102-module slice), drops `jsdom` from server boot |
 | **Rust** | [`purust`](https://github.com/0x000000000000000000001/purust) (`callAff @Rust`) | HTTP ETag `xxhash64` digests ([`Hash.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/Hash/Rust/Hash.purs) + [`Native.rs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/Hash/Rust/Native.rs)) | **~0.06 ms** warm UDS, **1.0 MB** worker binary |
-| **PHP** | [`phpurs`](https://github.com/0x000000000000000000001/phpurs) (`callAff @PHP`) | PASETO v3.local session encryption & verification via `ParagonIE\Paseto` ([`Paseto.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Util/Crypto/Paseto/Paseto.purs) + [`Native.php`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Util/Crypto/Paseto/Native.php)) | **~0.09 ms** warm UDS, 100% compatible with existing JS-issued session cookies |
+| **PHP** | [`phpurs`](https://github.com/0x000000000000000000001/phpurs) (`callAff @PHP`) | PASETO v3.local session encryption & verification via `ParagonIE\Paseto` ([`Paseto.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Util/Crypto/Paseto/Paseto.purs) + [`Native.php`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Util/Crypto/Paseto/Native.php)) | **~0.09 ms** warm UDS (105-module slice), 100% compatible with existing JS-issued session cookies |
 | **Browser JS** | Halogen frontend | Client-side UI built from the exact same repository | **`0`** IPC endpoints, zero worker overhead |
 
-**Single-target mode on demand:** you can still collapse the entire codebase onto a single runtime (`0` IPC, `0` workers) via [`bin/target`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/bin/target) or `bin/build -t <js|go|rust|php|python|erlang>`.
+The full **288-test integration suite** (live PostgreSQL + multi-runtime Go/Rust/PHP calls) runs as a single command over this polyglot stack.
 
-### Single-runtime backend swapping (earlier demo)
+### Single-target mode on demand (`--single-target`)
 
-Before combining runtimes simultaneously with `octopurs`, the full `b8x` test suite was validated by swapping the entire backend target from Node.js to PHP ([`phpurs`](https://github.com/0x000000000000000000001/phpurs)) or natively compiled Go ([`gopurs`](https://github.com/0x000000000000000000001/gopurs)) **without changing a single line of PureScript application code**.
+Moving to `octopurs` does **not** make single-runtime builds obsolete; it replaces the old manual symlink-swapping workflow with a first-class `--single-target` switch (via [`bin/target`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/bin/target) and [`bin/build`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/bin/build)) on the same unified `spago.yaml`:
 
-No complex infrastructure glue is required: PHP runs with its own native event loop and HTTP server (no PHP-FPM needed), and the Go backend compiles into a single, ultra-lightweight native binary that starts instantly.
+```bash
+bin/target auto       # Default: polyglot mode following @Go / @Rust / @PHP calls
+bin/build             # Build all entries with octopurs (uses embedded mu + PBO)
+bin/build -t go       # Collapse the entire backend onto Go (0 IPC, 0 workers)
+bin/target php        # Set default single-target (auto|js|go|rust|php|python|erlang)
+```
+
+Forcing a single target collapses the whole call graph into **one runtime** (`0` IPC, `0` workers, falling back transparently to each leaf module's local `Native.*` implementation) without touching a single line of PureScript application code. Beyond the live 4-runtime production stack, the full 2,711-module workspace is continuously cross-validated in CI across **5 autonomous PureScript compilers**: [`purjs`](https://github.com/0x000000000000000000001/purjs), [`gopurs`](https://github.com/0x000000000000000000001/gopurs), [`phpurs`](https://github.com/0x000000000000000000001/phpurs), [`purust`](https://github.com/0x000000000000000000001/purust) (`cargo check`), and [`pypurs`](https://github.com/0x000000000000000000001/pypurs) (`py_compile`).
+
+#### Earlier full-backend swap demo (now unified under `--single-target`)
+
+Before running multiple runtimes side by side with `octopurs`, the entire `b8x` test suite and API were already validated by swapping the whole backend from Node.js to PHP ([`phpurs`](https://github.com/0x000000000000000000001/phpurs), running with its own native event loop and HTTP server, no PHP-FPM needed) or to natively compiled Go ([`gopurs`](https://github.com/0x000000000000000000001/gopurs), compiling into a single ultra-lightweight native binary that starts instantly) with zero application code changes:
 
 **Tests:**
 
@@ -116,6 +127,7 @@ src/
 │   ├── Api/       # Backend HTTP Endpoints & Middleware
 │   ├── Cli/       # Workers, Code Generators, and CLI utilities
 │   └── Ui/        # Frontend (built with Halogen): Pages, Router, Components
+├── Proem.purs     # Custom symbolic prelude re-exporting Prelude + concise combinators
 └── Util/          # Low-level helpers (Crypto, HTML parsers, Logging...)
 ```
 
@@ -130,11 +142,11 @@ The codebase explores a range of expressive PureScript and systems patterns.
 
 ### Type system and functional core
 
-- **Custom prelude (`Proem`) & symbolic functions:** replaces verbose standard combinators with math, Greek, and Latin-inspired symbols for concise, visual data pipelines: `compose` becomes `◁`, `const` becomes `κ`, and `pure` becomes `η`. Typing them stays effortless via lightweight VS Code snippets that expand standard names automatically.
+- **Custom prelude ([`Proem`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Proem.purs)) & symbolic functions:** replaces verbose standard combinators with math, Greek, and Latin-inspired symbols for concise, visual data pipelines: `compose` becomes `◁`, `const` becomes `κ`, and `pure` becomes `η`. Typing them stays effortless via lightweight VS Code snippets that expand standard names automatically.
 - **Type-level programming (`RowList`):** heavy use of `RowList` and zero-cost coercion eliminates repetitive boilerplate, such as generating PostgreSQL indexes automatically or validating event payloads at compile time.
 - **Extensible effects with `Run`:** side effects are composed through the `Run` monad (algebraic effects) rather than rigid monad transformer stacks, keeping effect definitions explicit, isolated, and straightforward to interpret.
 - **Polymorphic variants for exceptions:** business errors are modeled with `Variant` instead of generic `Error` values or unchecked throws. The compiler tracks every exception a function can yield and enforces exhaustive handling at every call site.
-- **Zero-cost abstractions (`Newtype`) & phantom types:** pervasive use of `Newtype` and phantom types enforces strict domain invariants (such as tracking business states without extra runtime fields) while compiling down to raw JavaScript primitives for maximum speed and frictionless FFI/JSON interop.
+- **Zero-cost abstractions (`Newtype`) & phantom types:** pervasive use of `Newtype` and phantom types enforces strict domain invariants (such as tracking business states without extra runtime fields) while compiling down to raw native target primitives (JavaScript primitives, Go scalars/strings, Rust values, etc.) for maximum speed and frictionless FFI/JSON interop with zero runtime overhead.
 
 ### Domain engines and API
 
@@ -150,7 +162,7 @@ The codebase explores a range of expressive PureScript and systems patterns.
 
 ## Event sourcing architecture (PostgreSQL native)
 
-`b8x` runs on an optimized, PostgreSQL-native event sourcing architecture built for FAANG-level scale and high concurrency, powered by a lock-free, mathematically proven **Context Collision Observer (CCO)**.
+`b8x` runs on an optimized, PostgreSQL-native event sourcing architecture (implemented in [`EventStore.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/EventStore/Postgres/EventStore.purs) and [`Projector.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Infra/Projection/Projector.purs)) built for FAANG-level scale and high concurrency, powered by a lock-free, mathematically proven **Context Collision Observer (CCO)**.
 
 The core principle is to decouple physical infrastructure limits from business logic, preserving a clean developer experience alongside strict ACID guarantees.
 
@@ -158,7 +170,7 @@ The core principle is to decouple physical infrastructure limits from business l
 
 To prevent the Write Skew anomaly under high load, overlaps are evaluated contextually so strictly independent contexts (for example "Alice" vs. "Bob") execute in pure parallel:
 
-- **The Intent Registry (`UNLOGGED`):** before appending, a transaction registers its append "intent" (a `JSONPath` filter describing the context it depends on, plus the incoming events) in a tiny ephemeral in-memory `UNLOGGED` table. By Little's Law, this registry stays tiny (~30 rows even at 15,000 reqs/sec), making native C-level sequential scans instantaneous.
+- **The Intent Registry (`UNLOGGED`):** before appending, a transaction registers its append "intent" (a `JSONPath` filter describing the context it depends on, plus the incoming events) in a tiny ephemeral in-memory `UNLOGGED` table (`cco.append_intents`). By Little's Law, this registry stays tiny (~30 rows even at 15,000 reqs/sec), making native C-level sequential scans instantaneous.
 - **Bidirectional check & Enriched Atomic CTE:** collision detection is pushed directly into the final `INSERT` (the OCC statement). Postgres takes an atomic snapshot and checks two conditions simultaneously:
   1. **Sequence check:** is the expected version still valid?
   2. **Bidirectional CCO check:** do my events trigger someone else's registered `JSONPath` filter, OR do their incoming events trigger mine?
@@ -168,7 +180,7 @@ To prevent the Write Skew anomaly under high load, overlaps are evaluated contex
 
 ### 2. Mega-OCC (optimistic batching)
 
-Even with lock-free CCO eliminating heavy locking, 10,000 parallel commands still imply 30,000 network roundtrips. Optimistic batching (**Mega-OCC**) breaks through physical TCP and context-switching ceilings:
+Even with lock-free CCO eliminating heavy locking, 10,000 parallel commands still imply 30,000 network roundtrips. Designed and proven in the companion concurrency POC as the architecture's scale-out batching layer for extreme write bursts, optimistic batching (**Mega-OCC**) breaks through physical TCP and context-switching ceilings:
 
 - **The Mega-Intent:** an application-level buffer groups up to **100** requests, merges their contexts dynamically via the `JSONPath` `||` operator, and registers one mega-intent in the registry.
 - **The Batched Lock-Free Insert:** a single JSON payload carrying all 100 expected states is sent to Postgres. The enriched CTE unpacks it, validates all 100 expected versions, and evaluates the mega-intent bidirectionally in a single pass. If everything holds, one `INSERT` writes all 100 events at once.
@@ -224,6 +236,7 @@ This codebase is **under active development**:
 
 - **New platform (PureScript):** [books.actualitte.com](https://books.actualitte.com)
 - **Legacy platform (WordPress):** [leg.books.actualitte.com](https://leg.books.actualitte.com)
+- **Compiler & polyglot ecosystem:** [`octopurs`](https://github.com/0x000000000000000000001/octopurs) · [`mu`](https://github.com/0x000000000000000000001/mu) · [`gopurs`](https://github.com/0x000000000000000000001/gopurs) · [`purust`](https://github.com/0x000000000000000000001/purust) · [`phpurs`](https://github.com/0x000000000000000000001/phpurs) · [`purjs`](https://github.com/0x000000000000000000001/purjs) · [`pypurs`](https://github.com/0x000000000000000000001/pypurs)
 
 ---
 
