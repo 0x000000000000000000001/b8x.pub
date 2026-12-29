@@ -66,8 +66,6 @@ This level of efficiency guarantees extreme financial predictability: server upg
 
 **[books.actualitte.com](https://books.actualitte.com) runs live in production on [`octopurs`](https://github.com/0x000000000000000000001/octopurs)**, compiling **one standard PureScript 0.15 codebase** (**1,858** app modules, **2,711** total with dependencies, one unified `spago.yaml`) into **4 active runtimes collaborating inside a single API container**, all on that same **2 vCPU / 8 GB RAM** VPS:
 
-![Warm local Unix-socket RPC latency across b8x active octopurs workers: Go, Rust, and PHP (lower is better)](docs/assets/bench-polyglot-ipc.svg?v=8e10e965)
-
 <details>
 <summary>Active runtimes breakdown (Node.js, Go, Rust, PHP, Browser JS)</summary>
 

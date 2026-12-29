@@ -82,18 +82,6 @@ const CHARTS = [
       { label: "Legacy (WordPress)", value: 10, display: "10 users/sec (max)" },
     ],
   },
-  {
-    id: "bench-polyglot-ipc",
-    ariaLabel: "Warm local Unix-socket RPC latency across b8x active octopurs workers: Go (0.05 ms), Rust (0.06 ms), PHP (0.09 ms) (lower is better)",
-    unit: "ms",
-    title: "Warm UDS worker RPC",
-    caption: "mean of 200 calls",
-    rows: [
-      { label: "@Go (HTML excerpt)", value: 0.051, display: "0.05 ms" },
-      { label: "@Rust (xxhash64 ETag)", value: 0.059, display: "0.06 ms" },
-      { label: "@PHP (PASETO v3.local)", value: 0.088, display: "0.09 ms" },
-    ],
-  },
 ];
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
