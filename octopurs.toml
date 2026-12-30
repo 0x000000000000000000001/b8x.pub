@@ -1,6 +1,7 @@
 # Octopurs polyglot configuration for b8x.
 # Node.js orchestrates HTTP/I/O while offloading targeted calls to @Go (HTML excerpts),
-# @Rust (HTTP ETag xxhash64), and @PHP (PASETO v3.local auth). Browser UI stays pure JS.
+# @Rust (HTTP ETag xxhash64), @PHP (PASETO v3.local auth), and @Python (ONNX embeddings).
+# Browser UI stays pure JS.
 
 target = "js"
 js_mode = "modular"
@@ -15,6 +16,7 @@ go_mod = "run/bak/go/module/go.mod"
 cargo_toml = "run/bak/rust/octo/Cargo.toml"
 composer_json = "run/bak/php/octo/composer.json"
 php_autoload = "run/bak/php/octo/vendor/autoload.php"
+pyproject_toml = "run/bak/python/octo/pyproject.toml"
 
 [entries]
 api = "Inter.Api.Main"
@@ -26,4 +28,7 @@ codegen = "Inter.Cli.CodeGen.Main"
 tmp = "Inter.Cli.Tmp.Main"
 test = "Test.Main"
 ui = "Inter.Ui.Main"
+
+[entry_groups]
+prod = "api, worker, projection, ping, logic, ui"
 

@@ -19,6 +19,7 @@ Alias(es):
 Options:
   -c | --clean                          Rebuild octopurs compiler (if sibling checkout exists) and wipe .octopurs
   -d | --dev                            Use fast development profile
+  -e | --entries <csv|group>            Build selected [entries] or [entry_groups] (e.g. prod) sharing one mu pass
   -m | --main <Module>                  Build a single entrypoint with DCE
   -t | --single-target <Lang>           Mode: auto (follow @Target) or force one target (js|go|rust|php|python|erlang)
   -w | --watch                          Watch mode (octopurs dev)
@@ -64,6 +65,38 @@ ensure_spago_fetched() {
   fi
 }
 
+ensure_python_venv() {
+  local py_dir="$ROOT_DIR/run/bak/python/octo"
+  [[ -f "$py_dir/pyproject.toml" && -f "$py_dir/uv.lock" ]] || return 0
+  command -v uv >/dev/null 2>&1 || return 0
+
+  local venv_dir="${UV_PROJECT_ENVIRONMENT:-$py_dir/.venv}"
+  local lock_stamp="$venv_dir/.uv-lock.sha256"
+  local lock_fp="" need_sync=0
+
+  if [[ ! -x "$venv_dir/bin/python3" ]]; then
+    need_sync=1
+  elif lock_fp=$(file_sha256 "$py_dir/uv.lock"); then
+    if [[ ! -f "$lock_stamp" ]] || ! grep -Fxq "$lock_fp" "$lock_stamp"; then
+      need_sync=1
+    fi
+  fi
+
+  if [[ "$need_sync" == '1' ]]; then
+    echo "[b8x] Syncing Python venv ($venv_dir)..."
+    local uv_args=(sync --frozen --no-dev)
+    if [[ -z "${UV_PYTHON_PREFERENCE:-}" && "$(uname -s)" == "Darwin" ]]; then
+      uv_args+=(--python-preference only-managed --python 3.13)
+    fi
+    (cd "$py_dir" && UV_PROJECT_ENVIRONMENT="$venv_dir" uv "${uv_args[@]}") || return $?
+    [[ -z "$lock_fp" ]] && lock_fp=$(file_sha256 "$py_dir/uv.lock" || true)
+    if [[ -n "$lock_fp" ]]; then
+      mkdir -p "$venv_dir"
+      printf '%s\n' "$lock_fp" > "$lock_stamp"
+    fi
+  fi
+}
+
 main () {
   local old_wd
   old_wd=$(pwd)
@@ -96,10 +129,15 @@ main () {
   fi
 
   ensure_spago_fetched || { local rc=$?; cd "$old_wd"; return "$rc"; }
+  ensure_python_venv || { local rc=$?; cd "$old_wd"; return "$rc"; }
 
   local octopurs_bin
   octopurs_bin="$(resolve_octopurs_bin)" || { local rc=$?; cd "$old_wd"; return "$rc"; }
   echo "[b8x] Octopurs compiler: $octopurs_bin"
+
+  # Keep Cargo crates and cross-entry worker artifacts warm across clean (`-c`) rebuilds.
+  export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT_DIR/var/cache/octopurs/cargo-target}"
+  export OCTOPURS_WORKER_CACHE_DIR="${OCTOPURS_WORKER_CACHE_DIR:-$ROOT_DIR/var/cache/octopurs/workers}"
 
   if [[ "$WATCH" == '1' ]]; then
     local watch_entry
@@ -120,6 +158,8 @@ main () {
       else
         "$octopurs_bin" build "$ROOT_DIR" "$profile_flag" --main "$MAIN_MODULE" "${st_args[@]}" || { local rc=$?; cd "$old_wd"; return "$rc"; }
       fi
+    elif [[ -n "$ENTRIES_LIST" ]]; then
+      "$octopurs_bin" build "$ROOT_DIR" "$profile_flag" --entries "$ENTRIES_LIST" "${st_args[@]}" || { local rc=$?; cd "$old_wd"; return "$rc"; }
     elif octopurs_is_native_single_target "$SINGLE_TARGET"; then
       # Non-JS single-target skips browser-only `ui` entry (Web.DOM / Halogen)
       local entry_name
@@ -143,11 +183,28 @@ main () {
 
 DEV_PROFILE=0
 MAIN_MODULE=""
+ENTRIES_LIST=""
 SINGLE_TARGET="$(octopurs_default_single_target)"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -w | --watch) WATCH=1; shift ;;
     -d | --dev) DEV_PROFILE=1; shift ;;
+    -e | --entries)
+      if [[ -z "${2:-}" || "$2" == -* ]]; then
+        echo "--entries requires a comma-separated entry list or [entry_groups] name." >&2
+        exit 1
+      fi
+      ENTRIES_LIST="$2"
+      shift 2
+      ;;
+    --entries=*)
+      ENTRIES_LIST="${1#*=}"
+      if [[ -z "$ENTRIES_LIST" ]]; then
+        echo "--entries requires a comma-separated entry list or [entry_groups] name." >&2
+        exit 1
+      fi
+      shift
+      ;;
     -t | --single-target)
       if [[ -z "${2:-}" || "$2" == -* ]]; then
         echo "--single-target requires a target name (auto|js|go|rust|php|python|erlang)." >&2

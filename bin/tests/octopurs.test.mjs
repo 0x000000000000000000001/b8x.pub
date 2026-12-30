@@ -75,6 +75,8 @@ const entry = {
   env: {
     OCTO_SINGLE_TARGET: process.env.OCTO_SINGLE_TARGET ?? null,
     OCTO_RUN_DIR: process.env.OCTO_RUN_DIR ?? null,
+    CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? null,
+    OCTOPURS_WORKER_CACHE_DIR: process.env.OCTOPURS_WORKER_CACHE_DIR ?? null,
   },
 };
 fs.appendFileSync(process.env.TRACE, JSON.stringify(entry) + "\\n");
@@ -102,6 +104,8 @@ process.exit(Number(process.env["FAIL_" + ${JSON.stringify(name.toUpperCase())}]
         ...extraEnv,
       };
       if (!("OCTO_SINGLE_TARGET" in extraEnv)) delete env.OCTO_SINGLE_TARGET;
+      if (!("CARGO_TARGET_DIR" in extraEnv)) delete env.CARGO_TARGET_DIR;
+      if (!("OCTOPURS_WORKER_CACHE_DIR" in extraEnv)) delete env.OCTOPURS_WORKER_CACHE_DIR;
       const result = spawnSync(join(root, "bin", entry), args, { cwd: root, encoding: "utf8", env });
       const raw = existsSync(trace) ? readFileSync(trace, "utf8").trim() : "";
       const calls = raw ? raw.split("\n").map(JSON.parse) : [];
@@ -147,10 +151,19 @@ test("octopurs clean wipes .octopurs before building", () => {
   const res = f.invoke("b", ["-c", "-m", "Api"]);
   assert.equal(res.status, 0, res.stderr);
   assert.equal(existsSync(join(f.root, ".octopurs")), false);
-  assert.deepEqual(
-    res.calls.find((c) => c.command === "octopurs").args,
-    ["build", f.root, "--release", "--entry", "api"],
-  );
+  const octoCall = res.calls.find((c) => c.command === "octopurs");
+  assert.deepEqual(octoCall.args, ["build", f.root, "--release", "--entry", "api"]);
+  assert.equal(octoCall.env.CARGO_TARGET_DIR, join(f.root, "var/cache/octopurs/cargo-target"));
+  assert.equal(octoCall.env.OCTOPURS_WORKER_CACHE_DIR, join(f.root, "var/cache/octopurs/workers"));
+});
+
+test("octopurs build supports --entries for prod/group entry selection", () => {
+  const f = createFixture();
+  const res = f.invoke("b", ["--entries", "prod"]);
+  assert.equal(res.status, 0, res.stderr);
+  const octoCall = res.calls.find((c) => c.command === "octopurs");
+  assert.deepEqual(octoCall.args, ["build", f.root, "--release", "--entries", "prod"]);
+  assert.ok(res.calls.some((c) => c.command === "conf"));
 });
 
 test("octopurs native single-target build skips browser ui entry and skips JS conf", () => {
@@ -198,7 +211,7 @@ test("bin/t builds only the test entry via octopurs and forwards single-target t
     {
       command: "container",
       args: ["-c", "api-cli", "--", "./bin/run --single-target js Test suite"],
-      env: { OCTO_SINGLE_TARGET: null, OCTO_RUN_DIR: null },
+      env: { OCTO_SINGLE_TARGET: null, OCTO_RUN_DIR: null, CARGO_TARGET_DIR: null, OCTOPURS_WORKER_CACHE_DIR: null },
     },
   ]);
 });

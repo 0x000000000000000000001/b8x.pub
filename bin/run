@@ -87,6 +87,10 @@ main () {
   case "$octo_entry" in
     api|worker|projection)
       env_prefix+=("OCTO_RUN_DIR=/tmp/octopurs-${octo_entry}")
+      if [[ "$octo_entry" == "projection" ]]; then
+        env_prefix+=("OCTO_CALL_TIMEOUT_MS=${OCTO_CALL_TIMEOUT_MS:-180000}")
+        env_prefix+=("B8X_EMBED_THREADS=${B8X_PROJ_EMBED_THREADS:-1}")
+      fi
       cmd=(env "${env_prefix[@]}" "$octo_bin" serve "$octo_proj_dir" --entry "$octo_entry")
       ;;
     *)

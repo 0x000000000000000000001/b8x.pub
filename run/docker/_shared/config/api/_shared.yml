@@ -111,6 +111,8 @@ services:
     environment:
       <<: *api-env
       PROJECTION_NAME: "*"
+      OCTO_CALL_TIMEOUT_MS: "180000"
+      B8X_EMBED_THREADS: "1"
 
 #  proj-author: 
 #    <<: *proj

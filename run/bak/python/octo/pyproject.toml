@@ -1,0 +1,8 @@
+[project]
+name = "b8x-octo-python"
+version = "0.1.0"
+description = "Minimal Python runtime dependencies for b8x @Python octopurs workers (semantic embeddings)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastembed>=0.6.0",
+]

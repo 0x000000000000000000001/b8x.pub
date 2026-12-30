@@ -7,7 +7,7 @@
 /node_modules/
 # Generated backend outputs can hold interpolated environment values; never commit them.
 /.octopurs/
-/.octopurs.prev/
+/.octopurs.*/
 output*/
 Config.InternalConfig/
 # Retained compiler output archives are local build artifacts.
@@ -27,3 +27,5 @@ Config.InternalConfig/
 .psc-ide-port
 public/.vite
 /run/bak/go/.spago/
+/run/bak/python/octo/.venv*
+**/__pycache__/

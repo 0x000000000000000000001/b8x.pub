@@ -14,7 +14,7 @@ ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     PATH="/usr/local/cargo/bin:$${PATH}"
 
-# Python 3.13 (needed >= 3.12 by octopurs/pypurs for @Python workers)
+# Python 3.13 + uv + OpenMP (needed >= 3.12 by octopurs/pypurs for @Python workers + fastembed ONNX)
 COPY --from=python /usr/local/bin/python3* /usr/local/bin/
 COPY --from=python /usr/local/bin/pip3* /usr/local/bin/
 COPY --from=python /usr/local/lib/libpython3* /usr/local/lib/
@@ -22,7 +22,13 @@ COPY --from=python /usr/local/lib/python3.13 /usr/local/lib/python3.13
 COPY --from=python /usr/local/include/python3.13 /usr/local/include/python3.13
 RUN ldconfig && \
     ln -sf /usr/local/bin/python3 /usr/local/bin/python && \
-    python3 --version
+    apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y curl ca-certificates libgomp1 && \
+    curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh && \
+    apt-get clean && rm -rf /var/lib/apt/lists/* && \
+    python3 --version && uv --version
+ENV UV_PYTHON_PREFERENCE=only-system \
+    UV_PROJECT_ENVIRONMENT=/var/www/b8x/run/bak/python/octo/.venv-linux \
+    OCTO_PYTHON=/var/www/b8x/run/bak/python/octo/.venv-linux/bin/python3
 
 # .NET 8
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y curl ca-certificates && \
