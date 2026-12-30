@@ -161,6 +161,14 @@ src/
 > [!NOTE]
 > **Pragmatic vertical slicing:** while the architecture is fundamentally hexagonal, it makes a deliberate compromise for maximal *Vertical Slicing*. When infrastructure or interface code belongs strictly to a single business module (such as an `Author` feature), those parts of `Infra` and `Inter` live inside the `Core` module's directory under explicit `Infra/...` and `Inter/...` subfolders. This cuts cross-tree navigation while keeping each vertical slice concise (indexes, utility CLI commands, and similar glue).
 
+### Commands, Queries, and Services: owning a view of the world
+
+Rather than treating "only Commands and Queries may own a projection" as an arbitrary restriction, `b8x` defines these building blocks the other way around: **`Command` (write) and `Query` (read) are the names given to any autonomous slice that owns its own view of the world** (whether folded on the fly from the `EventStore` or materialized into a dedicated projection) and acts on it.
+
+- **Commands and Queries (autonomous view owners):** a `Command` or `Query` does not have to be exposed at the HTTP or CLI boundary. Any internal read or write capability that warrants its own projection (for performance, indexing, or cross-stream aggregation) is modeled as an internal `Query` or `Command` and composed by its callers (for example macro-commands invoking sub-commands via [`Compose.child`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Core/Message/Command/Compose.purs), or queries delegating to internal sub-queries).
+- **Services (ephemeral, projection-free helpers):** a `Service` (such as [`VerifyEmailUniqueness.purs`](https://github.com/0x000000000000000000001/b8x.pub/blob/main/src/Core/Feat/Membership/Message/Command/_/Service/VerifyEmailUniqueness.purs)) is not an independent read model. It reads a narrow slice of events straight from the `EventStore` and folds them synchronously; when used inside a `Command`, it exports its event filter (`neededEventsFilter`) so the parent `Command` includes it in its atomic optimistic-concurrency boundary (CCO / Dynamic Consistency Boundary). If a `Service` ever grows to need a materialized projection, it gets promoted to an internal `Query`.
+- **No entity-wide projections in `Mod`:** projections are never attached to generic domain entities (`Core/Mod`). Binding every read model to a concrete `Command` or `Query` keeps vertical slices decoupled and independently replayable, preventing drift back toward shared monolithic CRUD tables.
+
 ---
 
 ## Interesting techniques
