@@ -2,6 +2,7 @@ module Core.Feat.Sitemap.Message.Query.ListMagazineIssues.ListMagazineIssues whe
 
 
 import Config.PublicConfig (READER_PUBLIC_CONFIG)
+import Core.Feat.Effect.MembershipConfig (READER_MEMBERSHIP_CONFIG)
 import Core.Event.EventStore (EVENT_STORE)
 import Core.Exception.Index (EXCEPT_LOGIC)
 import Core.Feat.Effect.Cache (CACHE)
@@ -24,6 +25,7 @@ listMagazineIssues
            + EXCEPT_LOGIC
            + PROJECTION_READ
            + READER_PUBLIC_CONFIG
+           + READER_MEMBERSHIP_CONFIG
            + CACHE
            
            + EXCERPT

@@ -32,7 +32,7 @@ render state =
       Nothing -> true
   in
     link_ @"link"
-      ({ route: if toString input.article.slug /= "" then Just $ Article input.article.slug { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing } } } else Nothing
+      ({ route: if toString input.article.slug /= "" then Just $ Article input.article.slug { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing } } } else Nothing
         , classes: Just
             $ Array.catMaybes
                 [ Just Style.linkClass

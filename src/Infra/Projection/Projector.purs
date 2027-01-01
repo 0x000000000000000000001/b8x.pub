@@ -42,6 +42,30 @@ import Yoga.JSON (class ReadForeign, class WriteForeign, readImpl, writeImpl, re
 projectionSchemaName :: ∀ @name. IsSymbol name => String
 projectionSchemaName = "proj_" <> caseToSnake (ᴠ @name)
 
+idlePollDelayInitialMs :: Number
+idlePollDelayInitialMs = 100.0
+
+idlePollDelayStep1Ms :: Number
+idlePollDelayStep1Ms = 250.0
+
+idlePollDelayStep2Ms :: Number
+idlePollDelayStep2Ms = 500.0
+
+idlePollDelayMaxMs :: Number
+idlePollDelayMaxMs = 1500.0
+
+maxIdleBackoffStep :: Int
+maxIdleBackoffStep = 3
+
+-- | Progressive idle polling delay so active bursts stay at 0ms while idle
+-- | projections avoid hammering PostgreSQL with hundreds of queries per second.
+idlePollDelayMs :: Int -> Number
+idlePollDelayMs idleCount
+  | idleCount <= 0 = idlePollDelayInitialMs
+  | idleCount == 1 = idlePollDelayStep1Ms
+  | idleCount == 2 = idlePollDelayStep2Ms
+  | otherwise = idlePollDelayMaxMs
+
 -- | Projection hash mirrors have a different lifecycle from query cache
 -- | entries, so they live in their own shared directory.
 modelHashDir :: String
@@ -165,21 +189,21 @@ loop readBatchSize writeBatchSize onLockAcquired = waitForLock *> go
 
     setProjectionState (projectionSchemaName @name) Running
 
-    tailRecM goLoop ι
+    tailRecM goLoop 0
 
-  goLoop _ = do
+  goLoop idleCount = do
     considerSignal'
 
     didSomething <- project @p readBatchSize writeBatchSize
 
     considerSignal'
 
-    when (not didSomething)
-      (ʌ' $ delay $ Milliseconds 100.0)
-
-    considerSignal'
-
-    η $ Loop ι
+    if didSomething then do
+      η $ Loop 0
+    else do
+      ʌ' $ delay $ Milliseconds (idlePollDelayMs idleCount)
+      considerSignal'
+      η $ Loop (min maxIdleBackoffStep (idleCount + 1))
 
 chunk :: ∀ a. Int -> Array a -> Array (Array a)
 chunk size xs =
@@ -215,12 +239,18 @@ processChunk events = do
 
 getCheckpoint :: ∀ fx. String -> Run (READER_POSTGRES_EDGE_CLIENT + EFFECT + AFF + fx) String
 getCheckpoint name = do
-  let schema = caseToSnake name
-  ensureProjectionsTable schema
+  let
+    schema = caseToSnake name
+    sql = "SELECT checkpoint::varchar FROM \"" <> schema <> "\"._meta WHERE singleton = TRUE"
 
-  let sql = "SELECT checkpoint::varchar FROM \"" <> schema <> "\"._meta WHERE singleton = TRUE"
-
-  rows <- Postgres.queryEdge sql []
+  -- Query `_meta` directly without running DDL on every idle poll; create the
+  -- schema/table on demand only when missing (first run or manual schema drop).
+  rowsOrErr <- Postgres.tryQueryEdge sql []
+  rows <- case rowsOrErr of
+    Right r -> η r
+    Left _ -> do
+      ensureProjectionsTable schema
+      Postgres.queryEdge sql []
 
   case rows of
     [ row ] ->

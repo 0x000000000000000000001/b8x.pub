@@ -1,5 +1,6 @@
 module Inter.Ui.Page.Article.HandleAction.Load
   ( load
+  , refreshArticleSilently
   ) where
 
 import Core.Mod.Article.Content.Excerpt.CutStrategy (CutStrategy(..), Suffix(..), SuffixValue(..))
@@ -15,6 +16,7 @@ import Core.Message.Query.Result (Return(..))
 import Core.Message.Query.Result as QueryResult
 import Core.Mod.Article.Content.Message.Query.Opt (defaultContentOpt)
 import Core.Mod.Article.Identifier.ArticleIdentifier (ArticleIdentifier(..))
+import Core.Mod.Article.Slug.Slug (Slug)
 import Core.Mod.Article.Lead.Clean as LeadClean
 import Core.Feat.Review.Message.Query.SearchArticles.Projection.Projection as ArticleFilter
 import Core.Mod.Article.Title.Clean as TitleClean
@@ -22,16 +24,17 @@ import Core.Mod.Book.Cover.Message.Query.Opt (defaultCoverOpt)
 import Core.Mod.Projection.Finder.BoundedLimit.BoundedLimit as BoundedLimit
 import Core.Mod.Projection.Finder.Expectation.Expectation (Expectation(..))
 import Data.Array as Array
+import Data.Foldable (for_)
 import Data.Lens ((.~))
 import Data.Maybe (Maybe(..))
 import Data.Traversable (traverse)
 import Data.Tuple (Tuple(..), snd)
 import Effect.Random (randomInt)
 import Effect.Aff as Aff
-import Halogen (fork, gets, liftAff, liftEffect, modify_, raise)
+import Halogen (fork, gets, kill, liftAff, liftEffect, modify_, raise)
 import Inter.Api.Social.Meta.Route.Article.Shared (buildMeta, makeQuery)
 import Inter.Ui.Capability.ArticleCache.Trans (putArticleCache)
-import Inter.Ui.Page.Article.Type (ArticleM, Output(..), _article, _relatedArticles, _issueArticles)
+import Inter.Ui.Page.Article.Type (ArticleM, Output(..), _article, _issueArticles, _loadForkId, _relatedArticles)
 import Inter.Ui.Remote (query, queryUpdateMeta, command_)
 import Network.RemoteData (RemoteData(..))
 import Util.Html.Clean.Clean (TagList(..), untagAll)
@@ -83,6 +86,8 @@ toUiArticle art =
   , illustrations: art.illustrations <#> map (\ill -> { image: ill.image, caption: ill.caption <#> map cleanNonEmpty, isFallback: ill.isFallback })
   , magazineIssue: art.magazineIssue
   , writtenAt: art.writtenAt
+  , profitable: art.profitable
+  , paywalled: art.paywalled
   }
 
 toUiSearchArticle :: Search.Article -> UiSearchArticle
@@ -112,14 +117,30 @@ toUiSearchArticle art =
   }
 
 load :: ArticleM Ɩ
-load = do
-  state <- gets identity
-  let slug = state.input.slug
-  do
-    ø $ fork $ queryUpdateMeta (map (buildMeta Nothing)) (makeQuery slug)
+load = loadArticle false
 
+refreshArticleSilently :: ArticleM Ɩ
+refreshArticleSilently = loadArticle true
+
+loadArticle :: Boolean -> ArticleM Ɩ
+loadArticle silent = do
+  prevFork <- gets _.loadForkId
+  for_ prevFork kill
+  modify_ (_loadForkId .~ Nothing)
+
+  state <- gets identity
+  let
+    slug = state.input.slug
+    wasAlreadyLoaded = case state.article of
+      Success (Just _) -> true
+      _ -> false
+    keepExistingView = silent && wasAlreadyLoaded
+
+  unless keepExistingView do
+    ø $ fork $ queryUpdateMeta (map (buildMeta Nothing)) (makeQuery slug)
     modify_ (_article .~ Loading)
 
+  fid <- fork do
     res <- query $ GetArticle
       { identifier: Slug slug
       , needs: defaultNeeds
@@ -175,14 +196,30 @@ load = do
               }
           , magazineIssue = Needed ι ι
           , writtenAt = Needed ι ι
+          , profitable = Needed ι ι
+          , paywalled = Needed ι ι
           }
       }
 
     let cleanedRes = map (map toUiArticle) res
-    modify_ (_article .~ cleanedRes)
 
     case cleanedRes of
       Success (Just art) -> do
+        modify_ (_article .~ cleanedRes)
+        unless keepExistingView $ afterInitialArticleLoad slug art
+      Success Nothing -> do
+        modify_ (_article .~ cleanedRes)
+        raise ArticleNotFound
+      _ ->
+        -- Keep the currently visible article intact on a transient silent-refresh failure.
+        unless keepExistingView $ modify_ (_article .~ cleanedRes)
+
+    modify_ (_loadForkId .~ Nothing)
+
+  modify_ (_loadForkId .~ Just fid)
+
+afterInitialArticleLoad :: Slug -> UiArticle -> ArticleM Ɩ
+afterInitialArticleLoad slug art = do
         let
           waitForDom = do
             mbEl <- liftEffect do
@@ -372,5 +409,3 @@ load = do
                     _ -> modify_ (_issueArticles .~ Failure "Could not load issue articles")
               Nothing -> modify_ (_issueArticles .~ Success [])
           _ -> ηι
-      Success Nothing -> raise ArticleNotFound
-      _ -> ηι

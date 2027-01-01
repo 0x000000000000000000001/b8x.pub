@@ -10,7 +10,7 @@ import Halogen (gets)
 
 navigateToCurrentRouteWithMenuSearchClosed :: RouteM Ɩ
 navigateToCurrentRouteWithMenuSearchClosed = do
-  let updateSearch searchParams = searchParams { openWith = Nothing, withAuthorFilter = Nothing }
+  let updateSearch searchParams = searchParams { openWith = Nothing, withAuthorFilter = Nothing, scope = Nothing }
 
   route <- gets _.route
 

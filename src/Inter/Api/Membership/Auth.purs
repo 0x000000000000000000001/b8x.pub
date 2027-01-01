@@ -33,6 +33,7 @@ import Core.Message.Query.Handle (handleQuery)
 import Core.Message.Query.Make (makeQuery)
 import Core.Message.MakeMessageM (liftMakeMessageM)
 import Core.Feat.Membership.Message.Query.GetUserAccount.Query (GetUserAccount)
+import Core.Feat.Membership.Service.CheckSupporterStatus (isCollaboratorEmail)
 import Core.Mod.User.Id.Message.Field.TargetUser (TargetUser(..))
 import Core.Feat.Membership.Message.Query.GetUserAccount.Field.Needs (Needs(..))
 import Core.Message.Query.Payload (Need(..))
@@ -129,7 +130,7 @@ handleConsumeMagicLink ctx req res = do
         cmdResult <- case mGodModeEmail of
           Just emailStr -> try $ runApiM ctx cause $ do
             let fakeToken = "00000000-0000-0000-0000-000000000000"
-            let cacheKey = Cache.cacheKey "magic_link" fakeToken "" (Nothing :: Maybe Foreign.Foreign)
+            let cacheKey = Cache.cacheKey Cache.CacheAuth "magic_link" fakeToken "" (Nothing :: Maybe Foreign.Foreign)
             Cache.set cacheKey 60 { email: emailStr, validUntil: 9999999999999.0 }
             cmd <- liftMakeMessageM (makeCommand @ConsumeMagicLink (Object.fromFoldable [ Tuple "token" (writeImpl fakeToken) ]))
             handleCommand @ConsumeMagicLink true cmd
@@ -152,7 +153,7 @@ handleConsumeMagicLink ctx req res = do
 
             refreshUuid <- ʌ genUUID
             let refreshToken = UUID.toString refreshUuid
-            let refreshCacheKey = Cache.cacheKey "refresh_token" refreshToken "" (Nothing :: Maybe Foreign.Foreign)
+            let refreshCacheKey = Cache.cacheKey Cache.CacheAuth "refresh_token" refreshToken "" (Nothing :: Maybe Foreign.Foreign)
             _ <- try $ runApiM ctx cause $ Cache.set refreshCacheKey refreshTokenTtlSec { userId, email }
 
             accountRes <- try $ runApiM ctx cause $ do
@@ -162,7 +163,9 @@ handleConsumeMagicLink ctx req res = do
             let
               { adFree, hasPaidLastYear } = case accountRes of
                 Right (Right { adFree: QueryResult.Given adFree', hasPaidLastYear: QueryResult.Given hasPaidLastYear' }) -> { adFree: adFree', hasPaidLastYear: hasPaidLastYear' }
-                _ -> { adFree: false, hasPaidLastYear: false }
+                _ ->
+                  let isCollaborator = isCollaboratorEmail internalConfig.membership.collaboratorEmails email
+                  in { adFree: isCollaborator, hasPaidLastYear: isCollaborator }
 
             ʌ do
               setStatusCode 200 res
@@ -237,7 +240,7 @@ handleAuthRefresh ctx req res = do
     Just refreshToken -> do
       runId <- ʌ Id.generate
       let cause = { run: runId, append: Nothing, cause: Nothing, overriddenAt: Nothing }
-      let cacheKey = Cache.cacheKey "refresh_token" refreshToken "" (Nothing :: Maybe Foreign.Foreign)
+      let cacheKey = Cache.cacheKey Cache.CacheAuth "refresh_token" refreshToken "" (Nothing :: Maybe Foreign.Foreign)
 
       mCacheResult <- try $ runApiM ctx cause $ (Cache.get cacheKey :: _ (Maybe { userId :: UserId, email :: Email }))
 
@@ -254,7 +257,7 @@ handleAuthRefresh ctx req res = do
 
           refreshUuid <- ʌ genUUID
           let newRefreshToken = UUID.toString refreshUuid
-          let newCacheKey = Cache.cacheKey "refresh_token" newRefreshToken "" (Nothing :: Maybe Foreign.Foreign)
+          let newCacheKey = Cache.cacheKey Cache.CacheAuth "refresh_token" newRefreshToken "" (Nothing :: Maybe Foreign.Foreign)
           _ <- try $ runApiM ctx cause $ Cache.set newCacheKey refreshTokenTtlSec { userId, email }
 
           ʌ do
@@ -348,7 +351,7 @@ handleAuthLogout ctx req res = do
   let parsedCookies = Cookie.parse (cookieHeader ??⇒ "")
   case Object.lookup "refresh_token" parsedCookies of
     Just refreshToken -> do
-      let oldCacheKey = Cache.cacheKey "refresh_token" refreshToken "" (Nothing :: Maybe Foreign.Foreign)
+      let oldCacheKey = Cache.cacheKey Cache.CacheAuth "refresh_token" refreshToken "" (Nothing :: Maybe Foreign.Foreign)
       _ <- try $ runApiM ctx cause $ Cache.set oldCacheKey 0 ""
       ηι
     Nothing -> ηι

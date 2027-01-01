@@ -3,13 +3,14 @@ module Core.Feat.Review.Message.Query.GetArticle.Query where
 import Proem
 
 import Config.PublicConfig (askPublicConfig)
+import Core.Feat.Membership.Service.CheckSupporterStatus (checkSupporterStatus)
 import Core.Feat.Review.Message.Query.GetArticle.Payload (Fields, Payload)
 import Core.Feat.Review.Message.Query.GetArticle.Projection.Projection (Article(..), ArticleKey(..), findArticleById, findArticleBySlug)
 import Core.Feat.Review.Message.Query.GetArticle.Result (Result)
 import Core.Feat.Review.Message.Query.GetArticle.State (State)
 import Core.Message.Query.Handle (build)
-import Core.Message.Query.Query (class IsQuery, defaultCached)
-import Core.Mod.Article.Content.Message.Query.Build (buildContent)
+import Core.Message.Query.Query (class IsQuery, defaultCachedWithSubject)
+import Core.Mod.Article.Content.Message.Query.Build (buildContent, buildPaywalledContent)
 import Core.Mod.Article.Identifier.ArticleIdentifier (ArticleIdentifier(..))
 import Core.Mod.Article.Illustrations.Message.Query.Build (buildIllustrations, buildIllustration)
 import Core.Mod.Article.Lead.Message.Query.Build (buildLead)
@@ -45,8 +46,8 @@ instance IsQuery GetArticle State Fields Payload Result where
     hash <- getReadModelHash @Article case identifier of
       Id id -> HashByKey (ArticleKey id)
       Slug slug -> HashByKeyAlias (toString slug)
-    
-    η $ defaultCached hash
+    hasFullAccess <- checkSupporterStatus
+    η $ defaultCachedWithSubject hash (Just hasFullAccess)
 
   handle (GetArticle { identifier, needs }) = do
     config <- askPublicConfig
@@ -56,8 +57,15 @@ instance IsQuery GetArticle State Fields Payload Result where
 
     case mArticle of
       Just (Article a) -> do
-        content <- buildContent needs.content a.content
+        hasFullAccess <- if a.profitable then checkSupporterStatus else η true
+        let isPaywalled = a.profitable && not hasFullAccess
+        content <-
+          if isPaywalled then buildPaywalledContent needs.content a.content
+          else buildContent needs.content a.content
         lead <- buildLead needs.lead a.lead a.content
+        let
+          notes = if isPaywalled then buildNotes needs.notes Nothing else buildNotes needs.notes a.notes
+          sources = if isPaywalled then buildSources needs.sources Nothing else buildSources needs.sources a.sources
         η $ Just
           { id: build needs.id a.id
           , legacyId: build needs.legacyId a.legacyId
@@ -68,10 +76,12 @@ instance IsQuery GetArticle State Fields Payload Result where
           , author: buildAuthor config.objectStorage.urlBase needs.author a.author
           , illustrations: buildIllustrations needs.illustrations a.illustrations a.books (buildIllustration config.objectStorage.urlBase)
           , lead
-          , notes: buildNotes needs.notes a.notes
-          , sources: buildSources needs.sources a.sources
+          , notes
+          , sources
           , magazineIssue: build needs.magazineIssue a.magazineIssue
           , writtenAt: build needs.writtenAt (unwrap a.writtenAt).instant
+          , profitable: build needs.profitable a.profitable
+          , paywalled: build needs.paywalled isPaywalled
           }
 
       Nothing -> do

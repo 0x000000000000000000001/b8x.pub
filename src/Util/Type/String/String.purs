@@ -11,6 +11,7 @@ module Util.Type.String.String
   , caseToTrain
   , collapseSpaces
   , collapseSpacesWithAtLeastOneNewline
+  , filterFrenchStopWords
   , frenchStopWords
   , isCamelCased
   , isConstantCased
@@ -37,7 +38,10 @@ module Util.Type.String.String
 import Proem
 
 import Data.Array (mapWithIndex, replicate)
+import Data.Array as Array
 import Data.Int (even)
+import Data.Set (Set)
+import Data.Set as Set
 import Data.String (Pattern(..), Replacement(..), joinWith, replaceAll, split, toLower, toUpper, trim)
 import Data.String.CodeUnits (fromCharArray, length)
 import Data.String.Regex (Regex, regex)
@@ -208,6 +212,19 @@ removeSpecialChars s =
 
 frenchStopWords :: Array String
 frenchStopWords = split (Pattern "|") "a|afin|ai|aie|aient|aies|ainsi|ait|apres|as|attendu|au|aujourd|auquel|aura|aurai|auraient|aurais|aurait|auras|aurez|auriez|aurions|aurons|auront|aussi|autre|autres|aux|auxquelles|auxquels|avaient|avais|avait|avant|avec|avez|aviez|avions|avoir|avons|ayant|ayante|ayantes|ayants|ayez|ayons|c|ca|car|ce|ceci|cela|celle|celles|celui|cependant|certain|certaine|certaines|certains|ces|cet|cette|ceux|chez|ci|combien|comme|comment|compris|concernant|contre|d|dans|de|debout|dedans|dehors|dela|depuis|derriere|des|desormais|desquelles|desquels|dessous|dessus|devant|devers|devra|divers|diverse|diverses|doit|donc|dont|du|duquel|durant|elle|elles|en|entre|environ|es|est|et|etaient|etais|etait|etant|etante|etantes|etants|etat|etc|ete|etee|etees|etes|etiez|etions|etre|eu|eue|eues|euh|eumes|eurent|eus|eusse|eussent|eusses|eussiez|eussions|eut|eutes|eux|excepte|fumes|furent|fus|fusse|fussent|fusses|fussiez|fussions|fut|futes|helas|hormis|hors|hui|il|ils|j|je|jusqu|jusque|l|la|laquelle|le|lequel|les|lesquelles|lesquels|leur|leurs|lorsque|lui|m|ma|mais|malgre|me|meme|memes|merci|mes|mien|mienne|miennes|miens|moi|moins|mon|moyennant|n|ne|neanmoins|ni|non|nos|notre|notres|nous|on|ont|ou|outre|par|parmi|partant|pas|passe|pendant|plein|plus|plusieurs|pour|pourquoi|pres|proche|puisque|qu|quand|que|quel|quelle|quelles|quels|qui|quoi|quoique|revoici|revoila|s|sa|sans|sauf|se|sera|serai|seraient|serais|serait|seras|serez|seriez|serions|serons|seront|ses|si|sien|sienne|siennes|siens|sinon|soi|soient|sois|soit|sommes|son|sont|sous|soyez|soyons|suis|suite|sur|t|ta|te|tel|telle|telles|tels|tes|tien|tienne|tiennes|tiens|toi|ton|tous|tout|toute|toutes|tu|un|une|unes|uns|voici|voila|vos|votre|votres|vous|vu|y"
+
+frenchStopWordsSet :: Set String
+frenchStopWordsSet = Set.fromFoldable frenchStopWords
+
+-- | Filter out common French stop words from already-normalized tokens
+-- | (lowercase, accent-free). Falls back to the original tokens if all tokens
+-- | are stop words, so stop-word-only queries still have something to highlight.
+filterFrenchStopWords :: Array String -> Array String
+filterFrenchStopWords tokens =
+  let
+    meaningful = Array.filter (\t -> t /= "" && not (Set.member t frenchStopWordsSet)) tokens
+  in
+    if Array.null meaningful then tokens else meaningful
 
 -- | Common French stop words (inspired from PostgreSQL pg_catalog.french)
 -- | We pre-compile the regex to avoid recompiling it on every function call

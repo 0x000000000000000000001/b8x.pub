@@ -2,8 +2,11 @@ module Core.Feat.Effect.Cache
   ( CACHE
   , Cache(..)
   , CacheKey
+  , CacheNamespace(..)
   , cache'
   , cacheKey
+  , cacheNamespaceDir
+  , managedCacheNamespaces
   , unCacheKey
   , get
   , innerSalt
@@ -22,8 +25,23 @@ import Data.Maybe (Maybe(..))
 import Run (Run, lift)
 import Type.Row (type (+))
 
+data CacheNamespace
+  = CacheQuery
+  | CacheAuth
+
+derive instance Eq CacheNamespace
+
+cacheNamespaceDir :: CacheNamespace -> String
+cacheNamespaceDir = case _ of
+  CacheQuery -> "query"
+  CacheAuth -> "auth"
+
+managedCacheNamespaces :: Array CacheNamespace
+managedCacheNamespaces = [ CacheQuery, CacheAuth ]
+
 type CacheKey_ =
-  { prefix :: String
+  { namespace :: CacheNamespace
+  , prefix :: String
   , payload :: Foreign
   , invalidationVersion :: String
   , subject :: Maybe Foreign
@@ -52,13 +70,15 @@ cacheKey
   :: ∀ v p
    . WriteForeign p
   => WriteForeign v
-  => String
+  => CacheNamespace
+  -> String
   -> p
   -> v
   -> Maybe Foreign
   -> CacheKey
-cacheKey prefix payload invalidationVersion subject = CacheKey
-  { prefix
+cacheKey namespace prefix payload invalidationVersion subject = CacheKey
+  { namespace
+  , prefix
   , payload: writeImpl payload
   , invalidationVersion: invalidationVersion # JSON.writeJSON
   , subject: subject

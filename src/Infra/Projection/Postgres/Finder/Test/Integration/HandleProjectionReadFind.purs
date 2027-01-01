@@ -1,6 +1,12 @@
 module Infra.Projection.Postgres.Finder.Test.Integration.HandleProjectionReadFind where
 
 import Proem
+import Core.Event.Event (Event(..))
+import Core.Event.EventStore (appendEvents)
+import Core.Feat.Effect.Generate as Generate
+import Core.Feat.Membership.Message.Command.RegisterUser.Command (RegisterUser(..))
+import Core.Feat.Membership.Message.Command.TrackUserDonated.Command (TrackUserDonated(..))
+import Core.Feat.Membership.Service.CheckSupporterStatus (minSupportAmountCents)
 import Core.Feat.Reference.Message.Command.ReferenceAuthor.Command (ReferenceAuthor(..))
 import Core.Feat.Reference.Message.Command.ReferenceBook.Command (ReferenceBook(..))
 import Core.Feat.Reference.Message.Command.ReferenceEditor.Command (ReferenceEditor(..))
@@ -8,15 +14,27 @@ import Core.Feat.Reference.Message.Query.SearchBooks.Projection.Projection (Book
 import Core.Feat.Review.Message.Command.WriteArticle.Command (WriteArticle(..))
 import Core.Feat.Review.Message.Command.AddNewsTopic.Command (AddNewsTopic(..))
 import Core.Feat.Review.Message.Command.RemoveNewsTopic.Command (RemoveNewsTopic(..))
+import Core.Feat.Review.Message.Query.GetArticle.Field.Needs as GetArticleNeeds
+import Core.Feat.Review.Message.Query.GetArticle.GetArticle (getArticle)
+import Core.Feat.Review.Message.Query.SearchArticles.Field.Needs as SearchArticlesNeeds
 import Core.Feat.Review.Message.Query.SearchArticles.Projection.Projection (ArticleFilter(..), findArticles)
+import Core.Feat.Review.Message.Query.SearchArticles.SearchArticles (searchArticles)
 import Core.Feat.Review.Message.Query.SearchNewsTopics.Field.Needs (defaultNeeds)
 import Core.Feat.Review.Message.Query.SearchNewsTopics.Projection.Projection (NewsTopic(..), NewsTopicFilter(..), findNewsTopics)
 import Core.Feat.Review.Message.Query.SearchNewsTopics.SearchNewsTopics (searchNewsTopics)
 import Core.Message.Command.Handle.Handle (handleCommand_)
 import Core.Message.Query.Payload (Need(..))
 import Core.Message.Query.Result (Return(..))
+import Core.Mod.Article.Content.Message.Query.Opt (ExcerptOpt(..), defaultContentOpt)
 import Core.Mod.Article.Id.Id (ArticleId)
+import Core.Mod.Article.Identifier.ArticleIdentifier (ArticleIdentifier(..))
+import Core.Mod.Article.Slug.Slug as ArticleSlug
 import Core.Mod.Author.Id.Id (AuthorId)
+import Core.Mod.Email.Email as Email
+import Core.Mod.Time.Instant (Instant(..))
+import Core.Mod.Trace.Cause (CauseNode(..))
+import Core.Mod.Trace.Subject (Subject(..))
+import Core.Mod.Trace.Trace (askTrace, readerTrace')
 import Core.Mod.Url.Url as Url
 import Core.Mod.Book.Id.Id (BookId)
 import Core.Mod.Book.Year.Year (Year(..))
@@ -32,13 +50,19 @@ import Core.Mod.Projection.Finder.Sort as Sort
 import Core.Mod.Projection.Projection (noAfter)
 import Core.Mod.Time.Year as Time
 import Data.Array (length, (!!))
-import Data.Maybe (Maybe(..))
+import Data.Array as Array
+import Data.DateTime.Instant as DateTimeInstant
+import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Newtype (unwrap)
+import Data.String as String
+import Data.Time.Duration (Milliseconds(..))
 import Effect.Aff (Aff)
 import Infra.Projection.Postgres.Finder.Test.Integration.TestM (TestM)
+import Run.Reader (localAt)
 import Test.Spec (SpecT, before, describe, it)
 import Test.Spec.Assertions (fail)
 import Test.Util.Assert ((=?))
+import Util.Html.Clean.Clean (TagList(..))
 import Util.Type.Random (random)
 import Util.Type.String.ToString (toString)
 
@@ -217,6 +241,182 @@ spec = before setupEntities $ describe fullModuleName do
     { items: related } <- findArticles (defaultFindOpt { filter = Just simFilter, limit = Finite 5, expectation = SlowerSomethingBetterThanQuickNothing, after = noAfter, sort = noSort })
     length related =? 2
     "Traduire à l'heure des machines" =? (related !! 0 ?? (unwrap ▷ _.title ▷ toString) ⇔ "")
+
+  it "enforces server-side paywall on profitable articles across anonymous, non-donor, supporter, admin, and SearchArticles" \{ author } -> do
+    profitableId <- random
+    profitableLegacyId <- random
+    freeId <- random
+    freeLegacyId <- random
+    trace <- askTrace
+
+    let
+      fillerPara = "<p>Cet essai de fond examine les transformations contemporaines du débat public et de l'édition européenne au fil des décennies.</p>"
+      longBody = String.joinWith " " (Array.replicate 18 fillerPara) <> " <p>SECRET_LATE_PARAGRAPH_END</p>"
+      freeBody = String.joinWith " " (Array.replicate 18 fillerPara) <> " <p>FREE_ARTICLE_ENDING</p>"
+      noLock = { filter: Nothing, expectedMaxSequenceNumber: Nothing, requiresStrictConcurrencyProtection: false }
+
+    _ <- appendEvents trace
+      [ ArticleWritten
+          { id: profitableId
+          , legacyId: profitableLegacyId
+          , books: []
+          , author: Just author
+          , theme: Nothing
+          , title: unsafeFromString "Archive protégée paywall"
+          , lead: Just (unsafeFromString "Un chapô visible de tous.")
+          , notes: Just (unsafeFromString "<p>SECRET_NOTES_TEXT</p>")
+          , sources: Just (unsafeFromString "<p>SECRET_SOURCES_TEXT</p>")
+          , content: unsafeFromString longBody
+          , illustrations: []
+          , profitable: true
+          , slug: ArticleSlug.unsafeFromString "archive-protegee-paywall"
+          , magazineIssue: Nothing
+          , frontPagePosition: Nothing
+          }
+      , ArticleWritten
+          { id: freeId
+          , legacyId: freeLegacyId
+          , books: []
+          , author: Just author
+          , theme: Nothing
+          , title: unsafeFromString "Article en accès libre"
+          , lead: Just (unsafeFromString "Un article gratuit.")
+          , notes: Just (unsafeFromString "<p>PUBLIC_NOTES_TEXT</p>")
+          , sources: Just (unsafeFromString "<p>PUBLIC_SOURCES_TEXT</p>")
+          , content: unsafeFromString freeBody
+          , illustrations: []
+          , profitable: false
+          , slug: ArticleSlug.unsafeFromString "article-acces-libre"
+          , magazineIssue: Nothing
+          , frontPagePosition: Nothing
+          }
+      ]
+      noLock
+
+    smallDonorId <- random
+    supporterId <- random
+    let
+      smallDonorEmail = Email.unsafeFromString "small-donor@books.test"
+      supporterEmail = Email.unsafeFromString "supporter@books.test"
+    handleCommand_ false $ RegisterUser { id: smallDonorId, email: smallDonorEmail }
+    handleCommand_ false $ RegisterUser { id: supporterId, email: supporterEmail }
+
+    nowMs <- Generate.now
+    let nowInstant = Instant (fromMaybe bottom (DateTimeInstant.instant (Milliseconds nowMs)))
+    handleCommand_ false $ TrackUserDonated { email: smallDonorEmail, donatedAt: nowInstant, amount: minSupportAmountCents - 100 }
+    handleCommand_ false $ TrackUserDonated { email: supporterEmail, donatedAt: nowInstant, amount: minSupportAmountCents }
+
+    let
+      withSubject :: ∀ a. Subject -> TestM a -> TestM a
+      withSubject subj = localAt readerTrace' (\t -> t { cause = Just (Query { run: t.run, subject: Just subj, name: "GetArticle" }) })
+
+      articleNeeds = GetArticleNeeds.defaultNeeds
+        { content = Needed (defaultContentOpt { excerpt = No { newlineReplacement: Nothing }, untagHtml = { whitelist: All, blacklistInWhitelist: Tags [] } }) ι
+        , notes = Needed ι ι
+        , sources = Needed ι ι
+        , profitable = Needed ι ι
+        , paywalled = Needed ι ι
+        }
+
+      anonSubject = AnonymousUiHuman { ip: Nothing, agent: Nothing }
+      smallDonorSubject = IdentifiedUiHuman { userId: smallDonorId, ip: Nothing, agent: Nothing }
+      supporterSubject = IdentifiedUiHuman { userId: supporterId, ip: Nothing, agent: Nothing }
+
+    -- 1. Anonymous user sees truncated preview and hidden notes/sources on profitable article.
+    mAnon <- withSubject anonSubject $ getArticle { identifier: Id profitableId, needs: articleNeeds }
+    case mAnon of
+      Just { profitable: Given true, paywalled: Given true, content: Given c, notes: Given n, sources: Given s } -> do
+        String.contains (String.Pattern "SECRET_LATE_PARAGRAPH_END") (toString c) =? false
+        (String.length (toString c) > 0) =? true
+        n =? Nothing
+        s =? Nothing
+      _ -> ʌ' $ fail "Expected paywalled preview for anonymous user"
+
+    -- 2. Logged-in user with donation < 4 EUR stays paywalled.
+    mSmall <- withSubject smallDonorSubject $ getArticle { identifier: Id profitableId, needs: articleNeeds }
+    case mSmall of
+      Just { paywalled: Given true, content: Given c } ->
+        String.contains (String.Pattern "SECRET_LATE_PARAGRAPH_END") (toString c) =? false
+      _ -> ʌ' $ fail "Expected paywalled preview for user below 4 EUR threshold"
+
+    -- 3. Active supporter (>= 4 EUR in last 35 days) unlocks full article, notes, and sources.
+    mSupporter <- withSubject supporterSubject $ getArticle { identifier: Id profitableId, needs: articleNeeds }
+    case mSupporter of
+      Just { profitable: Given true, paywalled: Given false, content: Given c, notes: Given (Just n), sources: Given (Just s) } -> do
+        String.contains (String.Pattern "SECRET_LATE_PARAGRAPH_END") (toString c) =? true
+        String.contains (String.Pattern "SECRET_NOTES_TEXT") (toString n) =? true
+        String.contains (String.Pattern "SECRET_SOURCES_TEXT") (toString s) =? true
+      _ -> ʌ' $ fail "Expected full unlocked article for active supporter"
+
+    -- 4. CliAdmin bypasses paywall.
+    mAdmin <- withSubject CliAdmin $ getArticle { identifier: Id profitableId, needs: articleNeeds }
+    case mAdmin of
+      Just { paywalled: Given false, content: Given c } ->
+        String.contains (String.Pattern "SECRET_LATE_PARAGRAPH_END") (toString c) =? true
+      _ -> ʌ' $ fail "Expected full unlocked article for CliAdmin"
+
+    -- 5. Free article (profitable = false) stays completely open for anonymous users.
+    mFree <- withSubject anonSubject $ getArticle { identifier: Id freeId, needs: articleNeeds }
+    case mFree of
+      Just { profitable: Given false, paywalled: Given false, content: Given c, notes: Given (Just n) } -> do
+        String.contains (String.Pattern "FREE_ARTICLE_ENDING") (toString c) =? true
+        String.contains (String.Pattern "PUBLIC_NOTES_TEXT") (toString n) =? true
+      _ -> ʌ' $ fail "Expected full free article for anonymous user"
+
+    -- 6. SearchArticles cannot be used by anonymous callers to dump full profitable article body.
+    searchRes <- withSubject anonSubject $ searchArticles
+      { sort: []
+      , filter: Just (ArticleHasId profitableId)
+      , limit: BoundedLimit 5
+      , expectation: QuickNothingBetterThanSlowerSomething
+      , after: Nothing
+      , needs: SearchArticlesNeeds.defaultNeeds
+          { content = Needed (defaultContentOpt { excerpt = No { newlineReplacement: Nothing }, untagHtml = { whitelist: All, blacklistInWhitelist: Tags [] } }) ι
+          , notes = Needed ι ι
+          , sources = Needed ι ι
+          }
+      }
+    case Array.head searchRes.articles of
+      Just { content: Given c, notes: Given n, sources: Given s } -> do
+        String.contains (String.Pattern "SECRET_LATE_PARAGRAPH_END") (toString c) =? false
+        n =? Nothing
+        s =? Nothing
+      _ -> ʌ' $ fail "Expected paywalled SearchArticles entry for anonymous caller"
+
+  it "supports targeted SearchArticles filters by article title, book title, article author, and book author" \{ editor } -> do
+    bookAuthorId <- referenceAuthor "Stefan Zweig"
+    articleAuthorId <- referenceAuthor "Claire Delacroix"
+    otherAuthorId <- referenceAuthor "Marc Bloch"
+
+    zweigBookId <- referenceBook bookAuthorId editor "Le Monde d'hier" 1942
+    otherBookId <- referenceBook otherAuthorId editor "Apologie pour l'histoire" 1949
+
+    art1Id <- writeArticleWithLeadId articleAuthorId [ zweigBookId ] "Souvenirs d'une Europe disparue" Nothing
+    _ <- writeArticleWithLeadId otherAuthorId [ otherBookId ] "Le métier d'historien aujourd'hui" Nothing
+
+    -- 1. ArticleBookAuthorHasName finds only the article reviewing Stefan Zweig's book.
+    { items: byBookAuthor } <- findArticles
+      (defaultFindOpt { filter = Just (ArticleBookAuthorHasName { name: unsafeFromString "Zweig", weight: 1.0 }), limit = Finite 10, expectation = QuickNothingBetterThanSlowerSomething, after = noAfter, sort = noSort })
+    length byBookAuthor =? 1
+    (byBookAuthor !! 0 <#> (unwrap ▷ _.id)) =? Just art1Id
+
+    -- 2. ArticleAuthorHasName finds only the article written by Claire Delacroix.
+    { items: byArticleAuthor } <- findArticles
+      (defaultFindOpt { filter = Just (ArticleAuthorHasName { name: unsafeFromString "Delacroix", weight: 1.0 }), limit = Finite 10, expectation = QuickNothingBetterThanSlowerSomething, after = noAfter, sort = noSort })
+    length byArticleAuthor =? 1
+    (byArticleAuthor !! 0 <#> (unwrap ▷ _.id)) =? Just art1Id
+
+    -- 3. ArticleBookHasName finds only the article reviewing "Le Monde d'hier".
+    { items: byBookTitle } <- findArticles
+      (defaultFindOpt { filter = Just (ArticleBookHasName { name: unsafeFromString "Monde d'hier", weight: 1.0 }), limit = Finite 10, expectation = QuickNothingBetterThanSlowerSomething, after = noAfter, sort = noSort })
+    length byBookTitle =? 1
+    (byBookTitle !! 0 <#> (unwrap ▷ _.id)) =? Just art1Id
+
+    -- 4. ArticleHasTitle finds only the article titled "Souvenirs d'une Europe disparue".
+    { items: byArticleTitle } <- findArticles
+      (defaultFindOpt { filter = Just (ArticleHasTitle { title: unsafeFromString "Europe disparue", weight: 1.0 }), limit = Finite 10, expectation = QuickNothingBetterThanSlowerSomething, after = noAfter, sort = noSort })
+    length byArticleTitle =? 1
+    (byArticleTitle !! 0 <#> (unwrap ▷ _.id)) =? Just art1Id
 
   it "can sort books by multiple criteria" \{ author, editor } -> do
     _ <- referenceBook author editor "Book B" 2000
@@ -684,6 +884,17 @@ spec = before setupEntities $ describe fullModuleName do
       [ piegeeParLaFee_etc
       , piegeeParLaFee_etc_withCharlesPerroFlip
       ]
+
+referenceAuthor :: String -> TestM AuthorId
+referenceAuthor name = do
+  authorId <- random
+  handleCommand_ false $ ReferenceAuthor
+    { id: authorId
+    , name: unsafeFromString name
+    , biography: Nothing
+    , portrait: Nothing
+    }
+  η authorId
 
 referenceBook :: AuthorId -> EditorId -> String -> Int -> TestM BookId
 referenceBook author editor name year = do

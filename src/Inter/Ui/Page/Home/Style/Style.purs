@@ -8,12 +8,12 @@ module Inter.Ui.Page.Home.Style.Style
 
 import Proem hiding (div, top)
 
-import CSS (flexDirection, column)
+import CSS (flexDirection, column, flexStart, justifyContent)
 import CSS as CSS
 import DOM.HTML.Indexed (HTMLdiv)
 import Halogen.HTML (HTML, Node, div)
 import Util.Style.Classname (class_, generateStaticClass)
-import Util.Style.Layout (alignItemsCenter, displayFlex, justifyContentCenter, padding4, widthPct100)
+import Util.Style.Layout (alignItemsCenter, displayFlex, padding4, widthPct100)
 import Util.Style.Selector ((.?))
 import Util.Style.MediaQuery (onMobileLte)
 import Util.Style.ContainerQuery (containerTypeInlineSize, containerName)
@@ -31,7 +31,7 @@ staticStyle = do
     displayFlex
     flexDirection column
     alignItemsCenter
-    justifyContentCenter
+    justifyContent flexStart
     padding4 2.1 2.0 1.0 2.0
 
     onMobileLte do

@@ -10,6 +10,7 @@ import Core.Message.Command.Handle.Download (DOWNLOAD)
 import Core.Message.Command.Handle.Upload (UPLOAD)
 import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE, interpretGenerate)
+import Core.Feat.Effect.MembershipConfig (READER_MEMBERSHIP_CONFIG, runMembershipConfigReader)
 import Core.Feat.Effect.Sleep (SLEEP, interpretSleep)
 import Core.Message.Queue (QUEUE)
 import Core.Feat.Effect.Newsletter (NEWSLETTER)
@@ -70,6 +71,7 @@ type LOGIC =
     + READER_SENDY_CONFIG
     + READER_MAILCHIMP_CONFIG
     + READER_PUBLIC_CONFIG
+    + READER_MEMBERSHIP_CONFIG
     + READER_CLI_PREFIX
     + READER_TRACE
     + EXCEPT_LOGIC
@@ -122,6 +124,7 @@ runLogicM { postgresStoreClient, postgresEdgeClient, postgresStoreLockClient, ra
     ▷ runSendyConfigReader (Just internalConfig.sendy)
     ▷ runMailchimpConfigReader (Just internalConfig.mailchimp)
     ▷ runPublicConfigReader publicConfig
+    ▷ runMembershipConfigReader internalConfig.membership
     ▷ interpretExcerpt
     ▷ interpretGenerate
     ▷ interpretSleep

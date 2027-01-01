@@ -1,17 +1,17 @@
 module Inter.Ui.Router.Menu.Type.Action where
 
+import Core.Mod.Author.Id.Id (AuthorId)
+import Core.Mod.Author.Name.Name as Author
+import Core.Mod.MagazineIssue.Slug.Slug (Slug)
+import Core.Mod.Newsletter.Id.Id (NewsletterId)
+import Core.Mod.Time.Month (Month)
+import Core.Mod.Time.Year (Year)
+import Data.Maybe (Maybe)
 import Inter.Ui.Mod.Input.Type.Output as InputOutput
 import Inter.Ui.Mod.Link.Type as Link
 import Inter.Ui.Router.Menu.Type.Input (ConnectedInput)
-import Core.Mod.Time.Month (Month)
-import Core.Mod.Time.Year (Year)
+import Inter.Ui.Type.SearchScope (SearchScope)
 import Web.UIEvent.MouseEvent (MouseEvent)
-
-import Core.Mod.Newsletter.Id.Id (NewsletterId)
-
-import Core.Mod.MagazineIssue.Slug.Slug (Slug)
-import Data.Maybe (Maybe)
-
 
 data Action
   = Open
@@ -22,6 +22,8 @@ data Action
   | NextSearchPage
   | PreviousSearchPage
   | RemoveAuthorFilter
+  | SelectSearchScope SearchScope
+  | SelectAuthorSuggestion { id :: AuthorId, name :: Author.Name, ofBook :: Boolean }
   | CloseSearch
   | CloseActivePanel
   | OpenSearch

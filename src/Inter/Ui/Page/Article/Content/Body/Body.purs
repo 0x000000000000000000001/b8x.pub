@@ -83,21 +83,29 @@ body state articleData =
   case articleData.content of
     Given (SanitizedHtmlString str) ->
       let
-        articleLen = String.length str
-        threshold = max 800 (articleLen / 11)
-        chunks = groupChunks threshold (processHtml str)
-
-        renderChunk idx chunkStr =
-          let
-            htmlChunk = render (SanitizedHtmlString chunkStr)
-            adId = "incontent_" <> show (idx + 1)
-            ad = HH.slot (π @"adPlaceholder") adId AdPlaceholder.component { width: Size.Pct 100.0, height: Size.Auto, name: adId, stopPubPlacement: defaultStopPubPlacement, wrapperClass: Just "incontent-ad-wrapper", wrapperStyle: Nothing } HandleAdLinkOutput
-          in
-            if idx == Array.length chunks - 1 then
-              [ htmlChunk ]
-            else
-              [ htmlChunk, ad ]
+        isPaywalled = case articleData.paywalled of
+          Given true -> true
+          _ -> false
       in
-        Style.body_ state.id (Array.concat (Array.mapWithIndex renderChunk chunks))
+        if isPaywalled then
+          Style.body_ state.id [ render (SanitizedHtmlString str) ]
+        else
+          let
+            articleLen = String.length str
+            threshold = max 800 (articleLen / 11)
+            chunks = groupChunks threshold (processHtml str)
+
+            renderChunk idx chunkStr =
+              let
+                htmlChunk = render (SanitizedHtmlString chunkStr)
+                adId = "incontent_" <> show (idx + 1)
+                ad = HH.slot (π @"adPlaceholder") adId AdPlaceholder.component { width: Size.Pct 100.0, height: Size.Auto, name: adId, stopPubPlacement: defaultStopPubPlacement, wrapperClass: Just "incontent-ad-wrapper", wrapperStyle: Nothing } HandleAdLinkOutput
+              in
+                if idx == Array.length chunks - 1 then
+                  [ htmlChunk ]
+                else
+                  [ htmlChunk, ad ]
+          in
+            Style.body_ state.id (Array.concat (Array.mapWithIndex renderChunk chunks))
     _ ->
       Style.body_ state.id [ text "" ]

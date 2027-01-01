@@ -9,7 +9,7 @@ import Data.DateTime.Instant (toDateTime)
 import Data.Either (Either(..), hush)
 import Data.Formatter.DateTime (formatDateTime)
 import Effect (Effect)
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), maybe)
 import Effect.Aff (launchAff_, try)
 import Effect.Class.Console as Console
 import Effect.Now (now)
@@ -107,7 +107,7 @@ main = do
     case hush (Util.Foreign.Native.parseJSON msg) >>= (hush ◁ Control.Monad.Except.runExcept ◁ readImpl) of
       Just (me :: Maybe GlobalStore.Me) -> do
         store <- Ref.read storeRef
-        let newStore = store { me = me }
+        let newStore = store { me = me, isAdFree = maybe false _.membership.adFree me }
         Ref.write newStore storeRef
         HS.notify storeListener newStore
       Nothing -> pure unit
@@ -125,7 +125,7 @@ main = do
       resEither <- try $ runUiM ctx $ apiGetUserAccount payload
       case resEither of
         Right (Success { email, adFree: QueryResult.Given adFree, hasPaidLastYear: QueryResult.Given hasPaidLastYear }) -> do
-          ʌ $ Ref.modify_ (\s -> s { me = Just { email, membership: { adFree, hasPaidLastYear } } }) storeRef
+          ʌ $ Ref.modify_ (\s -> s { me = Just { email, membership: { adFree, hasPaidLastYear } }, isAdFree = adFree }) storeRef
           newStore <- ʌ $ Ref.read storeRef
           ʌ $ HS.notify storeListener newStore
         _ -> η unit

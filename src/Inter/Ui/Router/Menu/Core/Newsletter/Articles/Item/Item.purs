@@ -29,7 +29,7 @@ item :: String -> Article -> ComponentHTML Action Slots UiM
 item uniquePrefix article =
   link_ @"newsletterArticles"
     { route: case article.slug of
-        Given s -> Just $ Article s { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing } } }
+        Given s -> Just $ Article s { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing } } }
         _ -> Nothing
     , classes: Just [ staticClass ]
     , display: flex

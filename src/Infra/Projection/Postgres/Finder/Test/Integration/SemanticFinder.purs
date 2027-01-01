@@ -279,7 +279,7 @@ rowIds rows = map (\(Tuple id _) -> id) rows
 
 spec :: SpecT Aff Ɩ Aff Ɩ
 spec = beforeAll setupContext $ afterAll teardownContext $ describe fullModuleName do
-  it "ranks pure semantic queries with S5 weighting and cuts off noise under both expectations" \{ client } -> do
+  it "ranks pure semantic queries with S6 weighting and cuts off noise under both expectations" \{ client } -> do
     semMer <- execFind client (Just (mkSem lexicalWeight SlowerSomethingBetterThanQuickNothing "roman sur la solitude en mer")) (Finite defaultTopLimit) Nothing
     topId semMer =? Just "mer_phare"
 

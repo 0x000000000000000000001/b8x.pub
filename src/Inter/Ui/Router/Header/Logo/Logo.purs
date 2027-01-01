@@ -18,7 +18,7 @@ import CSS (flex)
 logo :: ComponentHTML Action Slots UiM
 logo =
   link_ @"link"
-    { route: Just $ Home { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing } } }
+    { route: Just $ Home { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing } } }
     , classes: Just [ Style.containerClass ]
     , display: flex
     , children:

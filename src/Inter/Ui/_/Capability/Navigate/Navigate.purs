@@ -16,10 +16,13 @@ import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe(..), isNothing)
 import Data.Profunctor (dimap)
 import Data.Show.Generic (genericShow)
+import Data.Tuple (Tuple(..))
 import Effect (Effect)
 import Foreign (unsafeToForeign)
+import Foreign.Object as Object
 import Inter.Api.Social.Meta.Type (Meta, defaultDescription, defaultMeta, defaultTitle)
 import Inter.Ui.Analytics (trackPageView)
+import Inter.Ui.Type.SearchScope (SearchScope(..), searchScopeFromUrl, searchScopeToUrl, toOptionalUrlScope)
 import Routing.Duplex (RouteDuplex', as, optional, params, path, print, root, segment)
 import Routing.Duplex.Generic (noArgs, product, sum)
 import Routing.Duplex.Generic.Syntax ((/))
@@ -40,6 +43,7 @@ type MenuParams =
   { search ::
       { openWith :: Maybe String
       , withAuthorFilter :: Maybe { id :: AuthorId, name :: Author.Name, ofBook :: Boolean }
+      , scope :: Maybe SearchScope
       }
   , magazineIssueOpen :: Maybe MagazineIssueSlug.Slug
   }
@@ -64,16 +68,27 @@ derive instance Generic Route _
 derive instance Eq Route
 derive instance Ord Route
 
-menuSearchCodec :: RouteDuplex' String -> RouteDuplex' { openWith :: Maybe String, withAuthorFilter :: Maybe { id :: AuthorId, name :: Author.Name, ofBook :: Boolean } }
+menuSearchCodec :: RouteDuplex' String -> RouteDuplex' { openWith :: Maybe String, withAuthorFilter :: Maybe { id :: AuthorId, name :: Author.Name, ofBook :: Boolean }, scope :: Maybe SearchScope }
 menuSearchCodec = as toString' fromString'
   where
-  toString' { openWith, withAuthorFilter } = Yoga.JSON.writeJSON { input: openWith, authorFilter: withAuthorFilter <#> \f -> { id: toString f.id, name: toString f.name, ofBook: f.ofBook } }
+  toString' { openWith, withAuthorFilter, scope } =
+    let
+      base =
+        [ Tuple "input" (Yoga.JSON.writeImpl openWith)
+        , Tuple "authorFilter" (Yoga.JSON.writeImpl (withAuthorFilter <#> \f -> { id: toString f.id, name: toString f.name, ofBook: f.ofBook }))
+        ]
+      scopePair = case scope >>= searchScopeToUrl of
+        Just s -> [ Tuple "scope" (Yoga.JSON.writeImpl s) ]
+        Nothing -> []
+    in
+      Yoga.JSON.writeJSON (Object.fromFoldable (base <> scopePair))
   fromString' s = case Yoga.JSON.readJSON s of
-    Right (json :: { input :: Maybe String, authorFilter :: Maybe { id :: String, name :: String, ofBook :: Boolean } }) ->
+    Right (json :: { input :: Maybe String, authorFilter :: Maybe { id :: String, name :: String, ofBook :: Boolean }, scope :: Maybe String }) ->
       let
         filter = json.authorFilter >>= \f -> (fromString f.id) <#> \id -> { id, name: Html.unsafeFromString f.name, ofBook: f.ofBook }
+        scope = toOptionalUrlScope (searchScopeFromUrl json.scope)
       in
-        Right { openWith: json.input, withAuthorFilter: filter }
+        Right { openWith: json.input, withAuthorFilter: filter, scope }
     Left _ -> Left "Invalid Search JSON"
 
 menuMagazineIssueCodec :: RouteDuplex' String -> RouteDuplex' MagazineIssueSlug.Slug
@@ -142,7 +157,13 @@ routeCodec = root $ sum routeConfig
 
   to { consumeMagicLoginToken, menu: { search, magazineIssueOpen } } =
     { consumeMagicLoginToken
-    , menuSearchOpenWith: if isNothing search.openWith && isNothing search.withAuthorFilter then Nothing else Just search
+    , menuSearchOpenWith:
+        if isNothing search.openWith
+          && isNothing search.withAuthorFilter
+          && (isNothing search.scope || search.scope == Just ScopeAll) then
+          Nothing
+        else
+          Just search
     , menuMagazineIssueOpen: magazineIssueOpen
     }
 
@@ -151,7 +172,7 @@ routeCodec = root $ sum routeConfig
     , menu:
         { search: case menuSearchOpenWith of
             Just s -> s
-            Nothing -> { openWith: Nothing, withAuthorFilter: Nothing }
+            Nothing -> { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing }
         , magazineIssueOpen: menuMagazineIssueOpen
         }
     }

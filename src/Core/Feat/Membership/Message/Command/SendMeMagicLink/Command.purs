@@ -58,7 +58,7 @@ instance
     uuid <- Generate.generateUuid
     let tokenStr = UUID.toString uuid
     let token = unsafeFromString tokenStr :: MagicLink.Token
-    let cacheKey = Cache.cacheKey "magic_link" token "" (Nothing :: Maybe Foreign)
+    let cacheKey = Cache.cacheKey Cache.CacheAuth "magic_link" token "" (Nothing :: Maybe Foreign)
 
     now <- Generate.now
     let validUntil = now + (15.0 * 60.0 * 1000.0)

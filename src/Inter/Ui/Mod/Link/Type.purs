@@ -31,7 +31,7 @@ type Input =
 
 defaultInput :: Input
 defaultInput =
-  { route: Just $ Home { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing } } }
+  { route: Just $ Home { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing } } }
   , classes: Nothing
   , display: inlineBlock
   , children: []

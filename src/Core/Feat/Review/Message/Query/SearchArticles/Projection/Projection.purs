@@ -660,6 +660,7 @@ data ArticleFilter
   | ArticleAuthorHasId AuthorId
   | ArticleHasSlug Slug
   | ArticleBookHasName { name :: Name, weight :: Weight }
+  | ArticleBookAuthorHasName { name :: Name, weight :: Weight }
   | ArticleBookAuthorHasId AuthorId
   | ArticleIsAboutAtLeastOneBook
   | ArticleIsAboutAtLeastOneBookWithCover
@@ -723,6 +724,7 @@ instance IsFilter ArticleFilter Article where
   compile _ (ArticleHasSlug slug) = by @"slug" StrictlyEquals slug
 
   compile e (ArticleBookHasName { name: name, weight: w }) = by @"books.names" (Matches { weight: w, expectation: e }) [ name ]
+  compile e (ArticleBookAuthorHasName { name: name, weight: w }) = by @"books.authors.names" (Matches { weight: w, expectation: e }) [ name ]
   compile _ (ArticleBookAuthorHasId id) = by @"books.authors.ids" Contains [ id ]
 
   compile _ ArticleIsAboutAtLeastOneBook = by @"books.ids" StrictlyNotEquals []

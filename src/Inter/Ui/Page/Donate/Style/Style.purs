@@ -63,9 +63,16 @@ staticStyle = do
 
     ".donate-text" ¨? do
       fontSize (rem 1.2)
+      raw "line-height" "1.65"
       marginBottom (rem 4.0)
       textAlignCenter
-      raw "max-width" "600px"
+      raw "max-width" "680px"
+
+    ".donate-signature" ¨? do
+      raw "display" "block"
+      marginTop (rem 1.0)
+      raw "font-style" "italic"
+      color (Color.rgba 90 90 90 1.0)
 
     ".donate-steps" ¨? do
       display flex

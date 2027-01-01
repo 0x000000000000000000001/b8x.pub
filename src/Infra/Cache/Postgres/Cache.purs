@@ -11,7 +11,7 @@ import Data.Either (Either(..), hush)
 import Foreign.Object as Object
 import Foreign (F, Foreign)
 
-import Core.Feat.Effect.Cache (CACHE, Cache(..), CacheKey, cache', innerSalt, unCacheKey)
+import Core.Feat.Effect.Cache (CACHE, Cache(..), CacheKey, cache', cacheNamespaceDir, innerSalt, unCacheKey)
 import Foreign as Foreign
 import Data.Array as Array
 import Data.Maybe (Maybe(..))
@@ -47,13 +47,13 @@ deleteExpiredCache_ = ø deleteExpiredCache
 
 buildCacheKeyString :: ∀ fx. CacheKey -> Run (EFFECT + AFF + fx) String
 buildCacheKeyString key = do
-  let { prefix, payload, invalidationVersion, subject } = unCacheKey key
+  let { namespace, prefix, payload, invalidationVersion, subject } = unCacheKey key
   hash <- ʌ' $ xxhash64 $ JSON.writeJSON payload
   subHash <- case subject of
     Nothing -> η "0"
     Just s -> ʌ' $ xxhash64 $ JSON.writeJSON s
   invHash <- ʌ' $ xxhash64 $ invalidationVersion
-  η $ prefix <> "_pld_" <> hash <> "_sub_" <> subHash <> "_inv_" <> invHash <> "_slt_" <> innerSalt
+  η $ cacheNamespaceDir namespace <> "/" <> prefix <> "_pld_" <> hash <> "_sub_" <> subHash <> "_inv_" <> invHash <> "_slt_" <> innerSalt
 
 interpretCache
   :: ∀ fx a

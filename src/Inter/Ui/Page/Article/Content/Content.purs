@@ -13,21 +13,26 @@ import Halogen (ComponentHTML)
 
 import Halogen.HTML as HH
 import Halogen.HTML.Properties as HP
-import Inter.Ui.Page.Article.Type (Action(..), Slots)
+import Inter.Ui.Page.Article.Type (Action(..), MembershipContext, Slots)
 import Inter.Ui.Mod.AdPlaceholder.AdPlaceholder as AdPlaceholder
 import Util.Style.Size as Size
 import Inter.Ui.Mod.StopPub.Type (defaultStopPubPlacement)
 import Inter.Ui.UiM (UiM)
 import Inter.Ui.Page.Article.Content.Body.Body (body)
 import Inter.Ui.Page.Article.Content.Notes.Notes (notes, sources)
+import Inter.Ui.Page.Article.Content.Paywall.Paywall (paywall)
 import Inter.Ui.Page.Article.SocialShare.SocialShare (socialShare)
 import Core.Mod.Article.Slug.Slug (Slug)
 import Inter.Ui.Page.Article.Content.Style.Style as Style
 import Inter.Ui.Page.Article.Hero.Type (IllustrationLayout(..))
 
-content :: ∀ r1 r2. { id :: InstanceId, input :: { slug :: Slug | r1 } | r2 } -> UiArticle -> ComponentHTML Action Slots UiM
+content :: ∀ r1 r2. { id :: InstanceId, membership :: MembershipContext, input :: { slug :: Slug | r1 } | r2 } -> UiArticle -> ComponentHTML Action Slots UiM
 content state articleData =
   let
+    isPaywalled = case articleData.paywalled of
+      Given true -> true
+      _ -> false
+
     illustrations = case articleData.illustrations of
       Given ills -> ills
       _ -> []
@@ -64,6 +69,7 @@ content state articleData =
           [ HH.div
               [ HP.style "display: flex; flex-direction: column; width: 100%; max-width: 45rem; min-width: 0;" ]
               [ body state articleData
+              , if isPaywalled then paywall state else HH.text ""
               , sources state articleData
               , notes state articleData
               , socialShare state.input.slug

@@ -36,9 +36,9 @@ handleQuery = case _ of
     let
       checkParams r params = do
         let searchParams = params.menu.search
-        case searchParams.openWith, searchParams.withAuthorFilter of
-          Nothing, Nothing -> ηι
-          _, _ -> tell (π @"menu") unit (MenuQuery.OpenSearch searchParams.openWith searchParams.withAuthorFilter)
+        case searchParams.openWith, searchParams.withAuthorFilter, searchParams.scope of
+          Nothing, Nothing, Nothing -> ηι
+          _, _, _ -> tell (π @"menu") unit (MenuQuery.OpenSearch searchParams.openWith searchParams.withAuthorFilter searchParams.scope)
 
         case params.menu.magazineIssueOpen of
           Just slug -> tell (π @"menu") unit (MenuQuery.OpenMagazineIssue (Just slug))

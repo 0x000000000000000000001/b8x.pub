@@ -12,6 +12,7 @@ import Util.Type.String.Test.CaseToKebab as CaseToKebab
 import Util.Type.String.Test.CaseToPascal as CaseToPascal
 import Util.Type.String.Test.CaseToSnake as CaseToSnake
 import Util.Type.String.Test.CaseToTrain as CaseToTrain
+import Util.Type.String.Test.FilterFrenchStopWords as FilterFrenchStopWords
 import Util.Type.String.Test.IsCamelCased as IsCamelCased
 import Util.Type.String.Test.IsConstantCased as IsConstantCased
 import Util.Type.String.Test.IsHeaderCased as IsHeaderCased
@@ -33,6 +34,7 @@ spec = do
   CaseToConstant.spec
   CaseToTrain.spec
   CaseToHeader.spec
+  FilterFrenchStopWords.spec
   IsPascalCased.spec
   IsCamelCased.spec
   IsSnakeCased.spec

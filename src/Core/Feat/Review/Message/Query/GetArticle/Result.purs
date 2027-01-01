@@ -34,5 +34,7 @@ type Article =
   , illustrations :: Return (Array Illustration)
   , magazineIssue :: Return (Maybe MagazineIssue)
   , writtenAt :: Return Instant
+  , profitable :: Return Boolean
+  , paywalled :: Return Boolean
   }
 

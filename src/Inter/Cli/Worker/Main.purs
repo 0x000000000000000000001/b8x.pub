@@ -23,7 +23,7 @@ import Foreign.Object as Object
 import Core.Mod.Trace.Trace (Trace)
 import Core.Mod.Trace.Cause (CauseNode(..))
 import Core.Mod.Id.Id as Id
-import Infra.Cache.Fs.Cache (deleteExpiredCache_)
+import Infra.Cache.Fs.Cache (deleteExpiredCacheIfDue)
 import Infra.Client.RabbitMq.RabbitMq as RabbitMq
 import Inter.Cli.Util.Aff (runCliAff)
 import Inter.Cli.Util.Opt (execParser)
@@ -53,7 +53,7 @@ parser = ado
         <> metavar "SECONDS"
         <> help "Timeout in seconds before auto-shutdown"
         <> showDefault
-        <> value 300
+        <> value 1200
     )
   in { timeout: timeout }
 
@@ -83,7 +83,7 @@ main = runCliAff do
         gcIntervalMs = 1000.0 * gcIntervalSec
       info $ "Starting cache garbage collector loop (" <> show gcIntervalSec <> " seconds interval)..."
       forever do
-        runBaseAff' deleteExpiredCache_
+        ø $ runBaseAff' (deleteExpiredCacheIfDue gcIntervalMs)
         delay $ Milliseconds gcIntervalMs
 
     -- Command and event queues

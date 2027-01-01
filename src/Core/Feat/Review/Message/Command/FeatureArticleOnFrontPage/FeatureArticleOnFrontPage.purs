@@ -11,6 +11,7 @@ import Core.Message.Command.Handle.Exception (TooMuchConcurrency)
 import Core.Message.Command.Handle.Handle (handleCommand)
 
 import Config.PublicConfig (READER_PUBLIC_CONFIG)
+import Core.Feat.Effect.MembershipConfig (READER_MEMBERSHIP_CONFIG)
 import Core.Event.EventStore (EVENT_STORE)
 import Core.Exception.Index (EXCEPT_LOGIC)
 import Core.Feat.Effect.Cache (CACHE)
@@ -47,6 +48,7 @@ childFeatureArticleOnFrontPage
            + GENERATE
            + SLEEP
            + READER_PUBLIC_CONFIG
+           + READER_MEMBERSHIP_CONFIG
            
            + fx
        )
@@ -72,6 +74,7 @@ featureArticleOnFrontPage
            + SLEEP
            + READER_TRACE
            + READER_PUBLIC_CONFIG
+           + READER_MEMBERSHIP_CONFIG
            
            + fx
        )

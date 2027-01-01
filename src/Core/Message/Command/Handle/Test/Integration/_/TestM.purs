@@ -2,6 +2,7 @@ module Core.Message.Command.Handle.Test.Integration.TestM where
 
 import Proem hiding (append)
 import Data.Maybe (Maybe(..))
+import Config.InternalConfig (internalConfig)
 import Config.PublicConfig (READER_PUBLIC_CONFIG, publicConfig, runPublicConfigReader)
 
 import Core.Event.EventStore (EVENT_STORE)
@@ -11,6 +12,7 @@ import Core.Message.Command.Handle.Upload (UPLOAD, interpretUploadWithMock)
 import Core.Feat.Effect.Newsletter (NEWSLETTER, interpretNewsletterWithMock)
 import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE, interpretGenerate)
+import Core.Feat.Effect.MembershipConfig (READER_MEMBERSHIP_CONFIG, runMembershipConfigReader)
 import Core.Feat.Effect.Sleep (SLEEP, interpretSleep)
 import Core.Feat.Effect.RateLimit (RATE_LIMIT)
 import Infra.RateLimit.Postgres.RateLimit (interpretRateLimit)
@@ -53,6 +55,7 @@ type TEST =
     + READER_RABBIT_MQ_CLIENT
     + READER_TRACE
     + READER_PUBLIC_CONFIG
+    + READER_MEMBERSHIP_CONFIG
     + EXCEPT_LOGIC
     + QUEUE
     + CACHE
@@ -94,6 +97,7 @@ runTestM { postgresStoreClient, postgresEdgeClient, postgresStoreLockClient, rab
     # runPostgresStoreLockClientReader postgresStoreLockClient
     # runRabbitMqClientReader rabbitMqClient
     # runPublicConfigReader publicConfig
+    # runMembershipConfigReader internalConfig.membership
     # runTraceReader { run: Id.unsafeGenerate ι, append: Nothing, cause: Nothing, overriddenAt: Nothing }
     # runLogicExcept
     # runBaseAff'

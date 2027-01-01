@@ -10,6 +10,7 @@ import Halogen.Subscription as HS
 import Config.PublicConfig (publicConfig)
 import Halogen (ComponentHTML, Slot, Component)
 import Halogen.HTML as HH
+import Halogen.HTML.Properties as HP
 import Halogen.Store.Connect (connect, Connected)
 import Halogen.Store.Select (selectEq)
 import Inter.Ui.Mod.AdPlaceholder.Style.Style (adPlaceholder_)
@@ -61,8 +62,10 @@ component = connect (selectEq \s -> s.isAdFree) $ H.mkComponent
   where
   render :: State -> ComponentHTML Action Slots UiM
   render st =
+    -- Keep a stable `<div>` root element across `adFree` toggles so `halogen-store`'s
+    -- `connect` HOC never strands a detached DOM reference on unmount.
     if st.adFree then
-      HH.text ""
+      HH.div [ HP.style "display: none;" ] []
     else
       let
         dimStr =

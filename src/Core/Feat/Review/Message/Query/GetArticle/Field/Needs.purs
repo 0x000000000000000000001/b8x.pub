@@ -29,6 +29,8 @@ type Needs =
   , author :: Need AuthorOpt AuthorInnerNeeds
   , magazineIssue :: Need Ɩ Ɩ
   , writtenAt :: Need Ɩ Ɩ
+  , profitable :: Need Ɩ Ɩ
+  , paywalled :: Need Ɩ Ɩ
   }
 
 defaultNeeds :: Needs
@@ -46,6 +48,8 @@ defaultNeeds =
   , author: NotNeeded
   , magazineIssue: NotNeeded
   , writtenAt: NotNeeded
+  , profitable: NotNeeded
+  , paywalled: NotNeeded
   }
 
 newtype NeedsField = NeedsField Needs
@@ -64,6 +68,8 @@ type NeedsFieldChildren =
   , author :: NeedField AuthorOpt AuthorInnerNeeds
   , magazineIssue :: NeedField Ɩ Ɩ
   , writtenAt :: NeedField Ɩ Ɩ
+  , profitable :: NeedField Ɩ Ɩ
+  , paywalled :: NeedField Ɩ Ɩ
   )
 
 description :: String

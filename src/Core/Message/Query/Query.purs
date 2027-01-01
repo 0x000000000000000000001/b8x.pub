@@ -21,6 +21,7 @@ import Core.Feat.Effect.Cache as Cache
 import Core.Mod.Trace.Trace (READER_TRACE)
 import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE)
+import Core.Feat.Effect.MembershipConfig (READER_MEMBERSHIP_CONFIG)
 import Data.Maybe (Maybe(..))
 
 data CacheStrategy
@@ -54,9 +55,9 @@ defaultCachedWithSubject invalidationVersion subject = cached (30 * 24 * 3600) i
 class (Newtype query payload, ReadForeign query, WriteForeign query, Reflect query, Random query) <= IsQuery query (state :: Type) (fields :: Row Type) payload a | query -> state, query -> fields, query -> payload, query -> a where
   description :: String
 
-  handle :: ∀ fx. query -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) a
+  handle :: ∀ fx. query -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + READER_MEMBERSHIP_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) a
 
-  cacheStrategy :: ∀ fx. query -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) CacheStrategy
+  cacheStrategy :: ∀ fx. query -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + READER_MEMBERSHIP_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) CacheStrategy
 
 handleWithCache
   :: ∀ query state fields payload a fx
@@ -64,7 +65,7 @@ handleWithCache
   => ReadForeign a
   => WriteForeign a
   => query
-  -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) a
+  -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + READER_MEMBERSHIP_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) a
 handleWithCache query = do
   strategy <- cacheStrategy query
 
@@ -73,7 +74,7 @@ handleWithCache query = do
     Cached { ttlSec, invalidationVersion, subject } -> do
       let
         prefix = reflectName @query
-        key = Cache.cacheKey prefix query invalidationVersion subject
+        key = Cache.cacheKey Cache.CacheQuery prefix query invalidationVersion subject
 
       Cache.getOrSet key ttlSec (handle query)
 
@@ -85,7 +86,7 @@ defaultHandle
   -> (state -> LoadedEvent -> state) -- play
   -> (∀ fx'. payload -> state -> Run (EXCEPT_LOGIC + fx') a) -- toResult
   -> query
-  -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) a
+  -> Run (EVENT_STORE + EXCEPT_LOGIC + PROJECTION_READ + READER_PUBLIC_CONFIG + READER_MEMBERSHIP_CONFIG + CACHE + EXCERPT + GENERATE + READER_TRACE + fx) a
 defaultHandle filter initialState play toResult query = do
   let
     payload = unwrap query

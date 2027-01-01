@@ -390,7 +390,7 @@ attemptTokenRefresh _ = do
             , withCredentials = true
             }
         _ <- ʌ' $ Http.request logoutRequest
-        _ <- navigate (Home { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing } } })
+        _ <- navigate (Home { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing } } })
         error $ "Token refresh failed with HTTP " <> show refreshCode
     Left refreshErr -> do
       toast { id: "auth-logout", message: "Vous avez été déconnecté(e)", tType: Info }
@@ -404,7 +404,7 @@ attemptTokenRefresh _ = do
           , withCredentials = true
           }
       _ <- ʌ' $ Http.request logoutRequest
-      _ <- navigate (Home { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing } } })
+      _ <- navigate (Home { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing } } })
       error $ "Error requesting token refresh: " <> printError refreshErr
 
 class FromRemoteOutput a where

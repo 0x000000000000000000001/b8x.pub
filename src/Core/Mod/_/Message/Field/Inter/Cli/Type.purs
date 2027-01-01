@@ -6,6 +6,7 @@ import Core.Exception.Index (EXCEPT_LOGIC)
 import Core.Feat.Effect.Cache (CACHE)
 import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE)
+import Core.Feat.Effect.MembershipConfig (READER_MEMBERSHIP_CONFIG)
 import Core.Feat.Effect.Mail (MAIL)
 import Core.Feat.Effect.Newsletter (NEWSLETTER)
 import Core.Feat.Effect.RateLimit (RATE_LIMIT)
@@ -44,6 +45,7 @@ type BaseCliFx fx =
       + SLEEP
       + READER_TRACE
       + READER_PUBLIC_CONFIG
+      + READER_MEMBERSHIP_CONFIG
       + READER_CLI_PREFIX
       + fx
   )

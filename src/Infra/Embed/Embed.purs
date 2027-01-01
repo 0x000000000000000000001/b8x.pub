@@ -12,7 +12,7 @@ import Proem
 import Data.Array as Array
 import Data.String as String
 import Effect.Aff (Aff)
-import Infra.Embed.Native (embedBatchImpl, embedOneImpl)
+import Infra.Embed.Native as Native
 import Octo (Python)
 import Octo.Aff (callAff)
 
@@ -47,7 +47,7 @@ embedOne kind text =
     prefixed = withKindPrefix kind text
   in
     if prefixed == "" then η []
-    else callAff @Python (η (embedOneImpl prefixed))
+    else callAff @Python (Native.embedOne prefixed)
 
 embedBatch :: EmbedKind -> Array String -> Aff (Array (Array Number))
 embedBatch kind texts =
@@ -56,7 +56,7 @@ embedBatch kind texts =
     let
       prefixed = map (withKindPrefix kind) texts
     in
-      callAff @Python (η (embedBatchImpl prefixed))
+      callAff @Python (Native.embedBatch prefixed)
 
 -- | Pre-load the ONNX embedding model and warm up the `@Python` UDS worker
 -- | using the existing batched query RPC so no extra endpoint is added.

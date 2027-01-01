@@ -12,17 +12,18 @@ import Halogen.HTML.Events as HE
 import Halogen.HTML.Properties as HP
 import Halogen (RefLabel(..))
 import Halogen.HTML as HH
+import Inter.Ui.Router.Menu.Core.Search.AuthorSuggestions.AuthorSuggestions (authorSuggestions)
 import Data.Maybe (fromMaybe)
 
 import Data.Array as Array
 import Inter.Ui.Router.Menu.Type.State.Search (PaginationState(..))
 
 results :: State -> Array (ComponentHTML Action Slots UiM)
-results state@{ search: { results: remoteResult, currentPageIndex, pagination } } = 
-  [ Style.results state 
+results state@{ search: { results: remoteResult, currentPageIndex, pagination } } =
+  [ Style.results state
       [ HP.ref (RefLabel "searchResults")
-      ] 
-      ((map _.html itemsArray) <> paginationButtons)
+      ]
+      (authorSuggestions state <> (map _.html itemsArray) <> paginationButtons)
   ]
   where
   itemsArray = case remoteResult of

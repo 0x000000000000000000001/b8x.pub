@@ -5,13 +5,13 @@ import Proem
 import Data.Lens ((.~))
 import Data.Maybe (Maybe(..))
 import Halogen (get, modify_, raise)
-import Inter.Ui.Type.IntentOrigin (IntentOrigin(..))
 import Inter.Ui.Router.Menu.Type.MenuM (MenuM)
 import Inter.Ui.Router.Menu.Type.Output (Output(..), WithSearchOpen(..))
-import Inter.Ui.Router.Menu.Type.State.State (_open)
 import Inter.Ui.Router.Menu.Type.State.ActivePanel (ActivePanel(..))
-import Inter.Ui.Type.ControlledState (ControlledState(..), _Controlled, _Uncontrolled, shouldUseControlledPrism)
 import Inter.Ui.Router.Menu.Type.State.Magazine as Magazine
+import Inter.Ui.Router.Menu.Type.State.State (_open)
+import Inter.Ui.Type.ControlledState (ControlledState(..), _Controlled, _Uncontrolled, shouldUseControlledPrism)
+import Inter.Ui.Type.IntentOrigin (IntentOrigin(..))
 import Util.Html.Dom.Dom (setBodyOverflowHidden)
 
 open :: IntentOrigin -> MenuM Ɩ
@@ -25,6 +25,7 @@ open intent = do
   , search:
       { controlled
       , authorFilter
+      , scope
       }
   } <- get
 
@@ -47,4 +48,11 @@ open intent = do
         _ -> Nothing
       false -> Nothing
 
-  when (intent == Internal) $ raise (Opened { search: withSearchOpen, authorFilter: authorFilter <#> \{ id, name, ofBook } -> { id, name, ofBook }, magazineIssueOpen })
+  when (intent == Internal) $ raise
+    ( Opened
+        { search: withSearchOpen
+        , authorFilter
+        , scope
+        , magazineIssueOpen
+        }
+    )

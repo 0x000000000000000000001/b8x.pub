@@ -18,7 +18,9 @@ import Core.Feat.Effect.Cache (CACHE)
 import Core.Feat.Effect.Mail (MAIL)
 import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE, interpretGenerate)
+import Core.Feat.Effect.MembershipConfig (READER_MEMBERSHIP_CONFIG, runMembershipConfigReader)
 import Core.Feat.Effect.Sleep (SLEEP, interpretSleep)
+import Config.InternalConfig (internalConfig)
 import Config.PublicConfig (READER_PUBLIC_CONFIG, publicConfig, runPublicConfigReader)
 import Infra.Mail.Mock.Mail (interpretMailWithMock)
 import Infra.Cache.Fs.Cache (interpretCache)
@@ -55,6 +57,7 @@ type TEST =
     + GENERATE
     + SLEEP
     + READER_PUBLIC_CONFIG
+    + READER_MEMBERSHIP_CONFIG
     + READER_POSTGRES_EDGE_CLIENT
     + READER_POSTGRES_STORE_CLIENT
     + READER_POSTGRES_STORE_LOCK_CLIENT
@@ -94,6 +97,7 @@ runTestM { postgresStoreClient, postgresEdgeClient, postgresStoreLockClient, rab
     # interpretGenerate
     # interpretSleep
     # runPublicConfigReader publicConfig
+    # runMembershipConfigReader internalConfig.membership
     # runPostgresEdgeClientReader postgresEdgeClient
     # runPostgresStoreClientReader postgresStoreClient
     # runPostgresStoreLockClientReader postgresStoreLockClient

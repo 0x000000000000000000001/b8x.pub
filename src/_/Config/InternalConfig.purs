@@ -8,6 +8,7 @@ module Config.InternalConfig
   , InternalConfigRow
   , MailConfig
   , MailchimpConfig
+  , MembershipConfig
   , MqConfig
   , OrchConfig
   , READER_INTERNAL_CONFIG
@@ -172,6 +173,10 @@ type HelloAssoConfig =
   , webhookSecret :: String
   }
 
+type MembershipConfig =
+  { collaboratorEmails :: Array String
+  }
+
 s3ImageUrl :: String -> String
 s3ImageUrl bucketPath = _config.aws.s3.urlBase <> bucketPath
 
@@ -186,6 +191,7 @@ type InternalConfigRow r =
   , auth :: AuthConfig
   , helloAsso :: HelloAssoConfig
   , mailchimp :: MailchimpConfig
+  , membership :: MembershipConfig
   | r
   )
 
@@ -245,6 +251,16 @@ internalConfig =
   , auth: _config.auth
   , helloAsso: _config.helloAsso
   , mailchimp: _config.mailchimp
+  , membership:
+      { collaboratorEmails:
+          [ "olivpv@gmail.com"
+          , "pauline.toulet@insas.be"
+          , "ekaterina.dvinina@gmail.com"
+          , "michelandre8@skynet.be"
+          , "jldemontesquiou@gmail.com"
+          , "keywinf@gmail.com"
+          ]
+      }
   }
 
 type READER_INTERNAL_CONFIG fx = (readerInternalConfig :: Reader InternalConfig | fx)

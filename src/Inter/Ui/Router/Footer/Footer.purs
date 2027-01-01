@@ -22,14 +22,14 @@ footer =
   Style.footer_
     [ div [ classes [ ClassName "footer-row" ] ]
         [ link_ @"link"
-            { route: Just (About { consumeMagicLoginToken: Nothing, menu: { search: { openWith: Nothing, withAuthorFilter: Nothing }, magazineIssueOpen: Nothing } })
+            { route: Just (About { consumeMagicLoginToken: Nothing, menu: { search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing }, magazineIssueOpen: Nothing } })
             , classes: Just [ "footer-link" ]
             , display: inline
             , children: [ text "Qui nous sommes" ]
             }
             HandleLinkOutput "about"
         , link_ @"link"
-            { route: Just (Legal { consumeMagicLoginToken: Nothing, menu: { search: { openWith: Nothing, withAuthorFilter: Nothing }, magazineIssueOpen: Nothing } })
+            { route: Just (Legal { consumeMagicLoginToken: Nothing, menu: { search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing }, magazineIssueOpen: Nothing } })
             , classes: Just [ "footer-link" ]
             , display: inline
             , children: [ text "Mentions légales" ]

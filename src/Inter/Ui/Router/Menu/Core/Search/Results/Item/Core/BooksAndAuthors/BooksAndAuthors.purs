@@ -11,25 +11,27 @@ import Data.Maybe (Maybe(..))
 import Data.String as String
 import Halogen.HTML (HTML, text)
 import Inter.Ui.Router.Menu.Core.Search.Results.Item.Core.BooksAndAuthors.Style (booksAndAuthors_)
-import Inter.Ui.Router.Menu.Core.Search.Results.Item.Core.TextWithMatchingWords.TextWithMatchingWords (textWithMatchingWords)
+import Inter.Ui.Router.Menu.Core.Search.Results.Item.Core.TextWithMatchingWords.TextWithMatchingWords (SearchHighlights, textWithMatchingWords)
 import Util.Type.String.ToString (toString)
 
-booksAndAuthors :: ∀ w i. { excerptSearches :: Array String, articleAuthorTokens :: Array String, bookAuthorTokens :: Array String } -> Article -> HTML w i
+booksAndAuthors :: ∀ w i. SearchHighlights -> Article -> HTML w i
 booksAndAuthors normSearches { author, books } =
   let
     authorNodes = case author of
-      Given (Just { name: Given n }) -> [ text "Par ", textWithMatchingWords (normSearches.excerptSearches <> normSearches.articleAuthorTokens) (toString n) ]
+      Given (Just { name: Given n }) ->
+        [ text "Par ", textWithMatchingWords normSearches.articleAuthorTokens (toString n) ]
       _ -> []
 
     bookNodes = case books of
       Given (QueryResult.Unfolded bks) ->
         let
-          names = Array.mapMaybe formatBook bks
+          renderedBooks = Array.mapMaybe (renderBook normSearches) bks
+          joinedBooks = Array.concat (Array.intersperse [ text ", " ] renderedBooks)
         in
-          case Array.length names of
+          case Array.length renderedBooks of
             0 -> []
-            1 -> [ text "Livre : ", textWithMatchingWords (normSearches.excerptSearches <> normSearches.bookAuthorTokens) (String.joinWith ", " names) ]
-            _ -> [ text "Livres : ", textWithMatchingWords (normSearches.excerptSearches <> normSearches.bookAuthorTokens) (String.joinWith ", " names) ]
+            1 -> [ text "Livre : " ] <> joinedBooks
+            _ -> [ text "Livres : " ] <> joinedBooks
       _ -> []
 
     combined = case Array.length authorNodes > 0, Array.length bookNodes > 0 of
@@ -41,22 +43,25 @@ booksAndAuthors normSearches { author, books } =
     if Array.length combined > 0 then booksAndAuthors_ combined
     else text ""
 
-formatBook :: Book_ -> Maybe String
-formatBook { name, authors: aus } =
+renderBook :: ∀ w i. SearchHighlights -> Book_ -> Maybe (Array (HTML w i))
+renderBook normSearches { name, authors: aus } =
   let
-    bnStr = case name of
-      Given bn -> Just ("\"" <> toString bn <> "\"")
+    bnNode = case name of
+      Given bn -> Just (textWithMatchingWords normSearches.bookTitleTokens ("\"" <> toString bn <> "\""))
       _ -> Nothing
-    bauStr = case aus of
+    bauNode = case aus of
       Given aList ->
         let
           auNames = Array.mapMaybe (\{ name: n } -> Just (toString n)) aList
         in
-          if Array.length auNames > 0 then Just (String.joinWith ", " auNames) else Nothing
+          if Array.length auNames > 0 then
+            Just (textWithMatchingWords normSearches.bookAuthorTokens (String.joinWith ", " auNames))
+          else
+            Nothing
       _ -> Nothing
   in
-    case bnStr, bauStr of
-      Just bn, Just bau -> Just (bn <> " (" <> bau <> ")")
-      Just bn, Nothing -> Just bn
-      Nothing, Just bau -> Just bau
+    case bnNode, bauNode of
+      Just bn, Just bau -> Just [ bn, text " (", bau, text ")" ]
+      Just bn, Nothing -> Just [ bn ]
+      Nothing, Just bau -> Just [ bau ]
       Nothing, Nothing -> Nothing

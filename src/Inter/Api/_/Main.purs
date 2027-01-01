@@ -109,7 +109,7 @@ main :: Effect Unit
 main = do
   launchAff_ do
     let
-      timeout = 300
+      timeout = 1200
     ctx <- ApiM.acquire
     server <- ʌ createServer
     ʌ $ server # on_ requestH (handle ctx)

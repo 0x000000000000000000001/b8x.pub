@@ -27,6 +27,8 @@ import Inter.Ui.Router.Menu.HandleAction.OpenNewsletter (openNewsletter)
 import Inter.Ui.Router.Menu.HandleAction.OpenSearch (openSearch)
 import Inter.Ui.Router.Menu.HandleAction.Receive (receive)
 import Inter.Ui.Router.Menu.HandleAction.RemoveAuthorFilter (handleActionRemoveAuthorFilter)
+import Inter.Ui.Router.Menu.HandleAction.SelectAuthorSuggestion (handleSelectAuthorSuggestion)
+import Inter.Ui.Router.Menu.HandleAction.SelectSearchScope (handleSelectSearchScope)
 import Inter.Ui.Router.Menu.HandleAction.Logout (logout)
 import Inter.Ui.Router.Menu.Type.Action (Action(..))
 import Inter.Ui.Router.Menu.Type.MenuM (MenuM)
@@ -41,6 +43,8 @@ handleAction action = do
     HandleSearchInputOutput output -> handleSearchInputOutput output
     HandleLinkOutput output -> handleLinkOutput output
     RemoveAuthorFilter -> handleActionRemoveAuthorFilter
+    SelectSearchScope scope -> handleSelectSearchScope scope
+    SelectAuthorSuggestion suggestion -> handleSelectAuthorSuggestion suggestion
     FetchSearchResults -> fetchSearchResults
     NextSearchPage -> nextSearchPage
     PreviousSearchPage -> previousSearchPage

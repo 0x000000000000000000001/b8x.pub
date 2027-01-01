@@ -19,6 +19,7 @@ import Core.Feat.Effect.Mail (MAIL)
 import Core.Mod.Trace.Trace (READER_TRACE)
 import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE, randomInt)
+import Core.Feat.Effect.MembershipConfig (READER_MEMBERSHIP_CONFIG)
 import Core.Feat.Effect.Sleep (SLEEP, sleep)
 import Core.Feat.Process.Dispatch as ProcessDispatch
 import Core.Mod.Projection.Index (PROJECTION_READ)
@@ -66,6 +67,7 @@ handleCommand'
            + SLEEP
            + READER_TRACE
            + READER_PUBLIC_CONFIG
+           + READER_MEMBERSHIP_CONFIG
            + fx
        )
        (Result a)
@@ -110,6 +112,7 @@ handleCommand
            + SLEEP
            + READER_TRACE
            + READER_PUBLIC_CONFIG
+           + READER_MEMBERSHIP_CONFIG
            + fx
        )
        a
@@ -136,6 +139,7 @@ handleCommand_
            + SLEEP
            + READER_TRACE
            + READER_PUBLIC_CONFIG
+           + READER_MEMBERSHIP_CONFIG
            + fx
        )
        Ɩ

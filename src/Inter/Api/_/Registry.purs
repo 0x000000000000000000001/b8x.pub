@@ -24,7 +24,7 @@ import Util.Foreign.Native as Util.Foreign.Native
 import Yoga.JSON (class ReadForeign, class WriteForeign, readImpl, writeImpl, E, unsafeStringify)
 import Control.Monad.Except (runExcept)
 import Data.Either (Either(..))
-import Data.Maybe (Maybe(..), isJust, fromMaybe)
+import Data.Maybe (Maybe(..), isJust, fromMaybe, maybe)
 import Data.Tuple.Nested ((/\))
 import Data.Array (last) as Array
 import Data.String (Pattern(..), split, stripPrefix, stripSuffix) as String
@@ -132,7 +132,8 @@ instance
           query <- liftMakeMessageM (makeQuery @query obj)
           strategy <- Query.cacheStrategy query
           case strategy of
-            Query.Cached { invalidationVersion } -> η (Just $ unsafeStringify invalidationVersion)
+            Query.Cached { invalidationVersion, subject } ->
+              η (Just $ unsafeStringify invalidationVersion <> ":" <> maybe "" unsafeStringify subject)
             Query.NotCached -> η Nothing
         )
         (\obj -> do

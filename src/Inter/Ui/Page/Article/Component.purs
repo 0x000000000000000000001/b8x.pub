@@ -7,37 +7,42 @@ module Inter.Ui.Page.Article.Component
 import Proem
 
 import Data.Map as Map
-import Data.Maybe (Maybe(..))
-import Network.RemoteData (RemoteData(..))
-import Halogen (ComponentHTML, Slot, Component, defaultEval, mkComponent, mkEval)
+import Data.Maybe (Maybe(..), isJust)
+import Data.Symbol (class IsSymbol)
+import Halogen (Component, ComponentHTML, Slot, defaultEval, mkComponent, mkEval)
+import Halogen.HTML (slot)
+import Halogen.Store.Connect (connect)
+import Halogen.Store.Select (selectEq)
 import Inter.Ui.Page.Article.HandleAction.Index (handleAction)
 import Inter.Ui.Page.Article.Render (render)
-import Inter.Ui.Page.Article.Type (Action(..), Input, Query, Output)
+import Inter.Ui.Page.Article.Type (Action(..), Input, Output, Query)
 import Inter.Ui.Type.Slot (NoSlotAddressIndex, noSlotAddressIndex)
-import Data.Symbol (class IsSymbol)
-import Prim.Row (class Cons)
-import Halogen.HTML (slot)
 import Inter.Ui.Type.State (withId)
 import Inter.Ui.UiM (UiM)
+import Network.RemoteData (RemoteData(..))
+import Prim.Row (class Cons)
 
 component :: Component Query Input Output UiM
-component = mkComponent
-  { initialState: withId \input ->
-      { input
-      , article: NotAsked
-      , cachedInfo: Nothing
-      , relatedArticles: NotAsked
-      , issueArticles: NotAsked
-      , bookAuthorInfos: Map.empty
-      , context: input.context
-      }
-  , render
-  , eval: mkEval defaultEval
-      { handleAction = handleAction
-      , initialize = Just Initialize
-      , receive = Just ◁ Receive
-      }
-  }
+component =
+  connect (selectEq \store -> { isLoggedIn: isJust store.me, isSupporter: store.isAdFree }) $ mkComponent
+    { initialState: withId \{ context: membership, input } ->
+        { input
+        , membership
+        , article: NotAsked
+        , loadForkId: Nothing
+        , cachedInfo: Nothing
+        , relatedArticles: NotAsked
+        , issueArticles: NotAsked
+        , bookAuthorInfos: Map.empty
+        , context: input.context
+        }
+    , render
+    , eval: mkEval defaultEval
+        { handleAction = handleAction
+        , initialize = Just Initialize
+        , receive = Just ◁ Receive
+        }
+    }
 
 article_
   :: ∀ @label action slots slotAddressIndex

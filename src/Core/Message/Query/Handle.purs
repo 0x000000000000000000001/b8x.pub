@@ -14,6 +14,7 @@ import Core.Message.Query.Result (Return(..)) as Result
 import Core.Feat.Effect.Cache (CACHE)
 import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE)
+import Core.Feat.Effect.MembershipConfig (READER_MEMBERSHIP_CONFIG)
 import Yoga.JSON (class ReadForeign, class WriteForeign)
 
 handleQuery
@@ -27,6 +28,7 @@ handleQuery
            + EXCEPT_LOGIC
            + PROJECTION_READ
            + READER_PUBLIC_CONFIG
+           + READER_MEMBERSHIP_CONFIG
            + CACHE
            + EXCERPT
            + GENERATE

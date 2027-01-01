@@ -37,7 +37,7 @@ handleSitemapMagazineIssues ctx _ res = do
             lastModStr = "    <lastmod>" <> toIsoString r.seo.updatedAt <> "</lastmod>\n"
             routeParams =
               { menu:
-                  { search: { openWith: Nothing, withAuthorFilter: Nothing }
+                  { search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing }
                   , magazineIssueOpen: Just r.slug
                   }
               , consumeMagicLoginToken: Nothing

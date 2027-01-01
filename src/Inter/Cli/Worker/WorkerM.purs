@@ -9,6 +9,7 @@ import Core.Exception.Index (EXCEPT_LOGIC, LogicException, runLogicExcept)
 import Core.Feat.Effect.Cache (CACHE)
 import Core.Feat.Effect.Excerpt (EXCERPT)
 import Core.Feat.Effect.Generate (GENERATE, interpretGenerate)
+import Core.Feat.Effect.MembershipConfig (READER_MEMBERSHIP_CONFIG, runMembershipConfigReader)
 import Core.Feat.Effect.Sleep (SLEEP, interpretSleep)
 import Core.Feat.Effect.Mail (MAIL)
 import Core.Feat.Effect.Newsletter (NEWSLETTER, interpretNewsletterWithMock)
@@ -72,6 +73,7 @@ type WORKER =
     + READER_SENDY_CONFIG
     + READER_MAILCHIMP_CONFIG
     + READER_PUBLIC_CONFIG
+    + READER_MEMBERSHIP_CONFIG
     + READER_SIGNAL_REF
     + READER_TRACE
     + EXCEPT_LOGIC
@@ -130,6 +132,7 @@ runWorkerM { postgresStoreClient, postgresEdgeClient, postgresStoreLockClient, r
     # runSendyConfigReader (Just internalConfig.sendy)
     # runMailchimpConfigReader (Just internalConfig.mailchimp)
     # runPublicConfigReader publicConfig
+    # runMembershipConfigReader internalConfig.membership
     # interpretExcerpt
     # interpretGenerate
     # interpretSleep

@@ -1,5 +1,6 @@
 module Inter.Ui.Router.Menu.Core.Search.Results.Item.Core.TextWithMatchingWords.TextWithMatchingWords
-  (normalizeWord
+  ( SearchHighlights
+  , normalizeWord
   , textWithMatchingWords
   ) where
 
@@ -14,6 +15,14 @@ import Html.Renderer.Halogen (htmlAttributeToProp)
 import Inter.Ui.Router.Menu.Core.Search.Results.Item.Core.TextWithMatchingWords.MatchingWord.MatchingWord (matchingWord)
 import Inter.Ui.Router.Menu.Core.Search.Results.Item.Core.TextWithMatchingWords.Style.Style (textWithMatchingWords_)
 import Util.Type.String.String (Token(..), removeAccents, tokenize)
+
+type SearchHighlights =
+  { titleTokens :: Array String
+  , contentTokens :: Array String
+  , bookTitleTokens :: Array String
+  , articleAuthorTokens :: Array String
+  , bookAuthorTokens :: Array String
+  }
 
 textWithMatchingWords :: ∀ w i. Array String -> String -> HTML w i
 textWithMatchingWords normSearches rawHtml =
@@ -38,19 +47,22 @@ nodeToHtmlWithMatchingWords :: ∀ p i. Array String -> HtmlNode -> Array (HTML 
 nodeToHtmlWithMatchingWords normSearches (HtmlElement ele) =
   [ elementToHtmlWithMatchingWords normSearches ele ]
 nodeToHtmlWithMatchingWords normSearches (HtmlText str) =
-  let
-    tokens = tokenize str
+  if Array.null normSearches then
+    [ text str ]
+  else
+    let
+      tokens = tokenize str
 
-    renderToken :: Token -> HTML p i
-    renderToken = case _ of
-      Separator t -> text t
-      Word t ->
-        if isClose t normSearches then
-          matchingWord t
-        else
-          text t
-  in
-    map renderToken tokens
+      renderToken :: Token -> HTML p i
+      renderToken = case _ of
+        Separator t -> text t
+        Word t ->
+          if isClose t normSearches then
+            matchingWord t
+          else
+            text t
+    in
+      map renderToken tokens
 nodeToHtmlWithMatchingWords _ (HtmlComment _) = []
 
 elementToHtmlWithMatchingWords :: ∀ p i. Array String -> Element -> HTML p i

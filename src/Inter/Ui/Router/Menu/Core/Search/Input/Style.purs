@@ -59,6 +59,11 @@ staticStyle = do
           CSS.key (CSS.fromString "padding") "1.4rem 0.7rem 0.4rem 0.7rem !important"
           CSS.key (CSS.fromString "text-overflow") "ellipsis"
 
+  staticClassWhenSearchIsOpen .? do
+    marginBottom 0.9
+    onTabletLte do
+      marginBottom 0.65
+
 input :: ∀ w i. State -> Array (IProp HTMLdiv i) -> Array (HTML w i) -> HTML w i
 input { activePanel } props =
   let

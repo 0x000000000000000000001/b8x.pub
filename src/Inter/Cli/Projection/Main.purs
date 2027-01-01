@@ -13,11 +13,14 @@ import Effect (Effect)
 import Effect.Aff (bracket, forkAff, delay, Milliseconds(..))
 import Effect.Ref as Ref
 import Foreign.Object as Object
+import Infra.Client.Postgres.Postgres as Postgres
+import Infra.Projection.Postgres.Semantic (purgeStaleEmbeddingCache)
 import Inter.Cli.Projection.ProjectionM (acquire, complete)
 import Inter.Cli.Projection.Registry (Projection(..), registry)
 import Inter.Cli.Util.Aff (runCliAff)
 import Inter.Cli.Util.Opt (execParser)
 import Options.Applicative (Parser, argument, help, int, long, metavar, option, short, showDefault, str, value)
+import Run (runBaseAff')
 import Util.Log.Error (error)
 import Util.Log.Info (info)
 import Util.Ops.Ctl (updateService)
@@ -61,7 +64,7 @@ parser = ado
         <> metavar "SECONDS"
         <> help "Timeout in seconds before auto-shutdown"
         <> showDefault
-        <> value 300
+        <> value 1200
     )
   in
     let
@@ -82,6 +85,10 @@ main = runCliAff do
         isStarted <- ʌ $ Ref.read timerStartedRef
         unless isStarted do
           ʌ $ Ref.write true timerStartedRef
+          ø $ forkAff do
+            deleted <- runBaseAff' (Postgres.runPostgresEdgeClientReader ctx.postgresEdgeClient purgeStaleEmbeddingCache)
+            when (deleted > 0) $
+              info $ "Purged " <> show deleted <> " stale semantic embedding cache row(s)."
           when (publicConfig.env == Prod) $ ø $ forkAff do
             info $ "I will stop automatically in " <> show timeout <> " seconds."
             delay $ Milliseconds (toNumber timeout * 1000.0)

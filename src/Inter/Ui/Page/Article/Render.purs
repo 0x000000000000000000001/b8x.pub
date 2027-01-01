@@ -6,7 +6,6 @@ import Proem
 
 import Data.Maybe (Maybe(..))
 import Halogen (ComponentHTML)
-import Halogen.HTML (div_, text)
 import Halogen.HTML as HH
 import Halogen.HTML.Properties as HP
 import Halogen as H
@@ -75,11 +74,13 @@ render state = case state.article of
           """
           ]
       ]
-  Success Nothing -> notFound
-  Failure err -> error_ err
+  Success Nothing -> Style.articleContainer_ state.id [ notFound ]
+  Failure err -> Style.articleContainer_ state.id [ error_ err ]
   Loading ->
     Style.articleContainer_ state.id
       [ HH.slot (π @"adPlaceholder") "megaban_1" AdPlaceholder.component { width: Size.Px 728.0, height: Size.Px 90.0, name: "megaban_1", stopPubPlacement: defaultStopPubPlacement, wrapperClass: Nothing, wrapperStyle: Just "width: 100%; max-width: 90rem; margin-top: 1.1rem; margin-bottom: 2rem; margin-left: auto; margin-right: auto; display: flex; justify-content: center;" } HandleAdLinkOutput
-      , heroLoading state state.cachedInfo 
+      , heroLoading state state.cachedInfo
       ]
-  NotAsked -> div_ [ text "" ]
+  -- Keep the root `<article>` element invariant across all states so `halogen-store`'s
+  -- `connect` HOC never holds a stale detached DOM node reference on unmount.
+  NotAsked -> Style.articleContainer_ state.id []

@@ -56,13 +56,13 @@ type Item =
 homeItems ∷ Array Item
 homeItems =
   [ { label: "Accueil"
-    , route: Just $ Home { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing } } }
+    , route: Just $ Home { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing } } }
     , action: Nothing
     }
   ]
 
 makeThemeRoute :: ArticleTheme.Theme -> Maybe Route
-makeThemeRoute theme = Just $ Theme theme { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing } } }
+makeThemeRoute theme = Just $ Theme theme { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing } } }
 
 makeThemeItem :: ArticleTheme.Theme -> Item
 makeThemeItem theme = { label: translate Fr theme, route: makeThemeRoute theme, action: Nothing }
@@ -106,7 +106,7 @@ giftItem state =
         ]
     else
       let
-        route = Donate { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing } } }
+        route = Donate { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing } } }
       in
         link_
           @"items"

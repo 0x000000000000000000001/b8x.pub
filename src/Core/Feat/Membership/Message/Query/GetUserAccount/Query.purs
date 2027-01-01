@@ -17,21 +17,14 @@ import Core.Exception.Exception (throw)
 import Core.Mod.User.Exception.UserNotRegistered (UserNotRegistered(..))
 import Core.Message.Query.Payload (Need(..))
 import Core.Message.Query.Result as QueryResult
-import Core.Mod.Time.Instant (Instant(..))
-import Data.DateTime.Instant (unInstant)
-import Data.Time.Duration (Milliseconds(..))
 import Core.Feat.Effect.Generate (now)
+import Core.Feat.Effect.MembershipConfig (askMembershipConfig)
+import Core.Feat.Membership.Service.CheckSupporterStatus (isCollaboratorEmail, isDonationHistoryActive)
 import Core.Feat.Membership.Message.Query.GetUserAccount.Field.Needs (Needs(..))
 import Core.Mod.User.Id.Message.Field.TargetUser (TargetUser(..))
 import Core.Mod.Trace.Trace (askSubject)
 import Core.Mod.Trace.Subject (Subject(..))
 import Core.Mod.Id.Id as Id
-import Data.Array as Array
-
--- | Minimum amount, in cents, donated over the recent window for a user to be
--- | considered as a supporter (e.g. to disable ads).
-minSupportAmountCents :: Int
-minSupportAmountCents = 400
 
 newtype GetUserAccount = GetUserAccount Payload
 
@@ -66,28 +59,22 @@ instance
     mAccount <- findAccount actualUser
     case mAccount of
       Just (Account { email }) -> do
+        { collaboratorEmails } <- askMembershipConfig
         let
+          isCollaborator = isCollaboratorEmail collaboratorEmails email
           calcSubscriptionStatus need = case need of
             NotNeeded -> η QueryResult.NotGivenBecauseNotNeeded
-            Needed _ _ -> do
-              mDonation <- findDonation email
-              case mDonation of
-                Nothing -> do
-                  η (QueryResult.Given false)
-                Just (Donation { history }) -> do
-                  currentMs <- now
-                  let recentWindowMs = 35.0 * 24.0 * 60.0 * 60.0 * 1000.0
-                  let
-                    recentDonations = Array.filter
-                      ( \d ->
-                          let
-                            Milliseconds dMs = unInstant (let (Instant inst) = d.date in inst)
-                          in
-                            currentMs - dMs <= recentWindowMs
-                      )
-                      history
-                  let totalDonated = Array.foldl (\acc d -> acc + d.amount) 0 recentDonations
-                  η (QueryResult.Given (totalDonated >= minSupportAmountCents))
+            Needed _ _ ->
+              if isCollaborator then
+                η (QueryResult.Given true)
+              else do
+                mDonation <- findDonation email
+                case mDonation of
+                  Nothing -> do
+                    η (QueryResult.Given false)
+                  Just (Donation { history }) -> do
+                    currentMs <- now
+                    η (QueryResult.Given (isDonationHistoryActive currentMs history))
 
         adFreeRes <- calcSubscriptionStatus needs.adFree
         hasPaidLastYearRes <- calcSubscriptionStatus needs.hasPaidLastYear

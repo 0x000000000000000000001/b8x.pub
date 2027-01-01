@@ -101,7 +101,7 @@ component = H.mkComponent
           , HP.class_ (HH.ClassName Style.wrapperClass)
           ]
           [ link_ @"linkAd"
-              { route: Just (Donate { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing } } })
+              { route: Just (Donate { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing } } })
               , classes: Nothing
               , display: inlineBlock
               , children:

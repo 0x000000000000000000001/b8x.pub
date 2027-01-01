@@ -36,7 +36,7 @@ handleSitemapArticlesByYear y ctx _ res = do
           let
             routeParams =
               { menu:
-                  { search: { openWith: Nothing, withAuthorFilter: Nothing }
+                  { search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing }
                   , magazineIssueOpen: Nothing
                   }
               , consumeMagicLoginToken: Nothing

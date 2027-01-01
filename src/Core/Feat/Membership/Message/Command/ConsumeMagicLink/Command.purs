@@ -63,7 +63,7 @@ instance
   description = "Verify a magic link and authenticate the user"
 
   handle payload = do
-    let cacheKey = Cache.cacheKey "magic_link" payload.token "" (Nothing :: Maybe Foreign)
+    let cacheKey = Cache.cacheKey Cache.CacheAuth "magic_link" payload.token "" (Nothing :: Maybe Foreign)
 
     mPayload :: Maybe CachePayload <- Cache.get cacheKey
     case mPayload of

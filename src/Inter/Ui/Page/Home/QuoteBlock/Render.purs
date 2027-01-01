@@ -69,7 +69,7 @@ renderQuoteBlock s = case s.articleQuote of
             ]
     in
       link_ @"linkQuote"
-        { route: Just $ Article slug { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing } } }
+        { route: Just $ Article slug { consumeMagicLoginToken: Nothing, menu: { magazineIssueOpen: Nothing, search: { openWith: Nothing, withAuthorFilter: Nothing, scope: Nothing } } }
         , classes: Nothing
         , display: block
         , children:

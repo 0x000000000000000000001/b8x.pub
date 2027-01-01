@@ -27,6 +27,8 @@ type UiArticle =
   , illustrations :: Return (Array UiIllustration)
   , magazineIssue :: Return (Maybe MagazineIssue)
   , writtenAt :: Return Instant
+  , profitable :: Return Boolean
+  , paywalled :: Return Boolean
   }
 
 type UiSearchArticle =
